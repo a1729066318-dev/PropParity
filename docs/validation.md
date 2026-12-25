@@ -1,5 +1,34 @@
 # Validation notes
 
+## 0.4.0 cell checks
+
+In ten additional snapshots, PropParity linked 751 table pairs and 7,205 fields.
+It compared 190 default cells and 1,635 type cells with source evidence. These
+are coverage counts for the selected snapshots. The same field can contribute
+one cell per language in each pair. A zero means there was no comparable
+evidence for that check.
+
+| Source snapshot | Linked table pairs | Literal defaults checked | Type cells checked | Parse errors |
+| --- | ---: | ---: | ---: | ---: |
+| [ant-design/ant-design-web3](https://github.com/ant-design/ant-design-web3/tree/dcb9474d82d75931ecf4e469b7c954f59e09dd12) | 37 | 6 | 155 | 0 |
+| [antdv-next/antdv-next](https://github.com/antdv-next/antdv-next/tree/b400625bb8a0b9619fb0cb0ae00dd9f59c75ef32) | 116 | 0 | 1102 | 0 |
+| [didi/cube-ui](https://github.com/didi/cube-ui/tree/77c342462be8f97c62f37e33abbe4824756bf057) | 19 | 10 | 0 | 0 |
+| [vuepress/ecosystem](https://github.com/vuepress/ecosystem/tree/868f8617649978aa6a874bb11c212982b862bbae) | 0 | 0 | 0 | 0 |
+| [Tencent/tdesign-miniprogram](https://github.com/Tencent/tdesign-miniprogram/tree/61158f0965cbc0568db78adfdddd7b8bdec8307f) | 212 | 0 | 6 | 0 |
+| [Tencent/tdesign-vue](https://github.com/Tencent/tdesign-vue/tree/06e3af6c677d8b972f706b91b6f3746e119f35b8) | 172 | 0 | 0 | 2 |
+| [opentiny/tiny-vue](https://github.com/opentiny/tiny-vue/tree/c267b7c66164fcafa9837214f7bf2addf6885526) | 0 | 0 | 0 | 2 |
+| [vexip-ui/vexip-ui](https://github.com/vexip-ui/vexip-ui/tree/cb1685acc7818d51bed4785eb264b0f2d3186134) | 105 | 0 | 104 | 0 |
+| [DevCloudFE/vue-devui](https://github.com/DevCloudFE/vue-devui/tree/b56cf294098391e9a683de8e1db10e56d3ca85dd) | 32 | 166 | 0 | 0 |
+| [ant-design/x](https://github.com/ant-design/x/tree/a68136307c78a5a41ede9c071cdc53bc6ff2fefb) | 58 | 8 | 268 | 0 |
+
+The new checks raised seven default notices and two type notices. Review
+each one in context. For example, a component and its service wrapper can
+supply different defaults. Two TinyVue scaffolding templates and two TDesign
+Vue examples failed to parse. TinyVue and VuePress had no source-linked tables.
+We also reran the eleven snapshots below as regression checks.
+
+## Earlier field and callback checks
+
 The December 2026 development corpus used fixed public commits. The first group
 informed source routing, the second group informed header parsing and callback
 order, and the last two repositories were first scanned after those changes.

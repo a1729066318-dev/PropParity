@@ -6,7 +6,7 @@ file is in `tools`. Adjust that path to your project.
 
 ```yaml
 - name: Install the local wheel
-  run: python -m pip install --no-index ./tools/propparity-0.3.0-py3-none-any.whl
+  run: python -m pip install --no-index ./tools/propparity-0.4.0-py3-none-any.whl
 - name: Review localized API references
   run: propparity . --github
 ```

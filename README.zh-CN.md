@@ -1,14 +1,14 @@
 # PropParity
 
-[English](README.md) · [下载 v0.3.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.3.0) · [匹配规则](docs/matching.md) · [持续集成](docs/ci.md) · [验证记录](docs/validation.md)
+[English](README.md) · [下载 v0.4.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.4.0) · [匹配规则](docs/matching.md) · [持续集成](docs/ci.md) · [验证记录](docs/validation.md)
 
 把多语言组件文档中的 API 参数表与本地源码交叉核对。即使中英文表里写着相同的错字，也能从类型声明找到线索。所有结果附带文件名和行号，工具不会修改目标项目。
 
-## 开发预览
+## 0.4.0 新功能
 
-当前源码新增两种复查提示。比如中英文都写宽度为 `40`，Vue 属性声明却是 `default: 36`，工具会分别标出两个文档行号及默认值的声明位置。又如表格写 `Message`，TypeScript 声明为 `Message[]`，工具会标出缺少数组括号的页面。两种语言中只有一份写错时，提示只指向对应的行。
+新增默认值和类型结构两种复查提示。比如中英文都写宽度为 `40`，Vue 属性声明却是 `default: 36`，工具会分别标出两个文档行号及默认值的声明位置。又如表格写 `Message`，TypeScript 声明为 `Message[]`，工具会标出缺少数组括号的页面。两种语言中只有一份写错时，提示只指向对应的行。
 
-可在当前源码目录执行 `python -m pip install .` 试用。上方下载链接仍指向 v0.3.0。具体支持范围见[匹配规则](docs/matching.md#cell-checks)。
+这两种提示默认不阻断构建。具体支持范围见[匹配规则](docs/matching.md#cell-checks)。
 
 ## 运行示例
 
@@ -24,7 +24,7 @@ propparity examples
 也可以将预构建的 wheel 放在当前目录后离线安装。
 
 ```sh
-python -m pip install --no-index ./propparity-0.3.0-py3-none-any.whl
+python -m pip install --no-index ./propparity-0.4.0-py3-none-any.whl
 python -m propparity --version
 ```
 

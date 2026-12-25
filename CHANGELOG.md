@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-25
 
 - Compare literal defaults from Vue prop options and typed React destructuring with each documented language.
 - Flag single values documented as arrays, arrays documented as single values and primitive types documented in place of Record mappings.

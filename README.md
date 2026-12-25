@@ -2,24 +2,23 @@
 
 **Check localized API reference tables against the source that implements them.**
 
-[简体中文](README.zh-CN.md) · [Download v0.3.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.3.0) · [How matching works](docs/matching.md) · [CI guide](docs/ci.md) · [Contributing](CONTRIBUTING.md)
+[简体中文](README.zh-CN.md) · [Download v0.4.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.4.0) · [How matching works](docs/matching.md) · [CI guide](docs/ci.md) · [Contributing](CONTRIBUTING.md)
 
 Two translations can agree on the same misspelling. PropParity pairs Markdown
 and MDX pages, matches their parameter tables to local TypeScript, JavaScript
 or Vue declarations, and shows the lines to review. A single invocation handles
 the entire repository.
 
-## Development preview
+## New in 0.4.0
 
-The source tree adds two review hints beyond the v0.3.0 release. If both
+PropParity now checks literal defaults and type shapes. If both
 translations show `40` but a Vue width prop declares `default: 36`, each
 affected row gets a `default-value` notice with the source line. If a table
 says `Message` and the TypeScript prop is `Message[]`, `type-shape` flags
 the missing array brackets. Both checks also work when just one translation
 differs. See [supported forms](docs/matching.md#cell-checks).
 
-To test the preview, install the current checkout with `python -m pip install .`.
-The release download still provides v0.3.0.
+These hints appear as GitHub notices. Use `--fail-on-findings` to make them fail a build.
 
 ## Try it on the included example
 
@@ -30,7 +29,7 @@ python -m pip install .
 propparity examples
 ```
 
-For a prebuilt wheel, use `python -m pip install --no-index ./propparity-0.3.0-py3-none-any.whl`
+For a prebuilt wheel, use `python -m pip install --no-index ./propparity-0.4.0-py3-none-any.whl`
 in the directory containing the file. Building from source requires Hatchling.
 Scanning is offline and has no pip runtime dependencies. The bundled TypeScript
 parser reads text over standard input. It does not load the target project's
