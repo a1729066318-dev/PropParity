@@ -8,6 +8,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from propparity.crosscheck import scan  # noqa: E402
 
 CAPTIONS = {
+    "default-value": "默认值与源码中的字面量不同",
+    "type-shape": "类型与源码中的声明不同",
     "shared-spelling-hint": "两份表与源码的写法可能不同",
     "different-name": "两份表的名字不同",
     "repeated-name": "一处可能被重复项覆盖",
@@ -50,12 +52,22 @@ def present(result):
                     print("\n ", item["field"], end="")
                     if kind == "callback-order":
                         print("  文档", item["observed"], "  声明", item["expected"])
+                    elif kind in {"default-value", "type-shape"}:
+                        print(
+                            "  第",
+                            item["check_side"] + 1,
+                            "份文档",
+                            item["observed"],
+                            "  源码",
+                            item["expected"],
+                        )
                     elif kind == "possible-omission":
                         print("  待看第", item["check_side"] + 1, "份文档，定位到表头")
                     else:
                         print("  待核对", item["observed"])
                     for j, (path, ln) in enumerate(zip(page["paths"], lines), 1):
-                        print("   ", j, path + "#L" + str(ln))
+                        if ln is not None:
+                            print("   ", j, path + "#L" + str(ln))
                     print("    源码", item["source"][0] + "#L" + str(item["source"][1]))
     if not s["pairs_with_findings"]:
         print("已匹配的范围内没有触发提示。未匹配的表仍需检查。")

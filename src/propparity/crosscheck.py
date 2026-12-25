@@ -9,7 +9,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from propparity import __version__ as VERSION
-from propparity.markdown_api import groups, keys, pair_tables, tables
+from propparity.contracts import Contracts
+from propparity.markdown_api import groups, hyphen_to_camel, keys, pair_tables, tables
 from propparity.sources import EXT, Index, parse, public_key
 
 SKIP = {
@@ -160,6 +161,9 @@ def assess(t, u, values):
         options = difflib.get_close_matches(k, free, n=2, cutoff=0.80)
         if len(options) == 1 and options[0] not in {maps[0][k][0]["raw"], maps[1][k][0]["raw"]}:
             name = options[0]
+            # A kebab-case data-* or aria-* binding may already be valid.
+            if k.startswith(("data-", "aria-")) and hyphen_to_camel(k) == name:
+                continue
             findings.append(
                 {
                     "kind": "shared-spelling-hint",
@@ -231,6 +235,7 @@ def review(pair, sets, findings, unverified):
 def analyze(docs, asts, ignored=()):
     group, skips = groups(docs)
     index = Index(asts)
+    contracts = Contracts(index)
     pages = []
     signatures = defaultdict(list)
     for blob in asts:
@@ -276,6 +281,7 @@ def analyze(docs, asts, ignored=()):
                 items, row["unverified"] = assess(x, y, values)
                 row["findings"] = list(review((x, y), sets, items, row["unverified"]))
                 row["findings"].extend(compare_order((x, y), values, signatures))
+                row["findings"].extend(contracts.check(src, values, maps))
             page["tables"].append(row)
         page["status"] = (
             "matched"
@@ -300,6 +306,8 @@ def analyze(docs, asts, ignored=()):
         "ambiguous_tables": sum(t["status"] == "ambiguous" for t in all_tables),
         "unresolved_tables": sum(t["status"] == "unresolved" for t in all_tables),
         "matched_fields": sum(len(t["evidence"]) for t in all_tables),
+        "default_checks": contracts.default_checks,
+        "type_checks": contracts.type_checks,
         "parse_errors": sum(bool(a["errors"]) for a in asts),
         "deferred_hints": dict(
             Counter(

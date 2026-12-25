@@ -4,6 +4,12 @@
 
 把多语言组件文档中的 API 参数表与本地源码交叉核对。即使中英文表里写着相同的错字，也能从类型声明找到线索。所有结果附带文件名和行号，工具不会修改目标项目。
 
+## 开发预览
+
+当前源码新增两种复查提示。比如中英文都写宽度为 `40`，Vue 属性声明却是 `default: 36`，工具会分别标出两个文档行号及默认值的声明位置。又如表格写 `Message`，TypeScript 声明为 `Message[]`，工具会标出缺少数组括号的页面。两种语言中只有一份写错时，提示只指向对应的行。
+
+可在当前源码目录执行 `python -m pip install .` 试用。上方下载链接仍指向 v0.3.0。具体支持范围见[匹配规则](docs/matching.md#cell-checks)。
+
 ## 运行示例
 
 需要 Python 3.10 以上和 Node.js 22.13 以上。Windows 解压源码后双击 `run-windows.cmd`，直接回车即可试用。也可以把包含文档和源码的本地项目目录拖到该文件上。
@@ -38,6 +44,8 @@ propparity ./my-library --github
 | --- | --- |
 | `different-name`、`repeated-name` | 对照另一语言的同一行，核对拼写或重复占位 |
 | `callback-order` | 对照声明与实际调用，核对具名参数的顺序 |
+| `default-value` | 对照明确声明的布尔或十进制默认值，检查组件和服务等入口是否有独立覆盖 |
+| `type-shape` | 核对单值与数组、基本类型与键值映射的差异 |
 | `shared-spelling-hint` | 两份表采用相同写法，先排除命名映射和别名 |
 | `possible-omission` | 检查另一表是否应补行，先排除其他章节和版本差异 |
 | `ambiguous`、`unresolved` | 当前无法可靠定位，页面仍待人工检查 |

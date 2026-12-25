@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 
 from propparity.check_docs import _visible, cells, clean
+from propparity.literal_values import normalize_literal
 
 LOCALE = r"en(?:[-_]?us|[-_]?gb)?|zh(?:[-_]?cn|[-_]?tw|[-_]?hans|[-_]?hant|[-_]?hk)?|cn|ja(?:[-_]?jp)?|ko(?:[-_]?kr)?|fr(?:[-_]?fr)?|es(?:[-_]?es)?|de(?:[-_]?de)?|pt[-_]?br|ru(?:[-_]?ru)?"
 LOCALE_RE = re.compile("^(?:" + LOCALE + ")$", re.I)
@@ -31,10 +32,14 @@ def slug(s):
     return re.sub("[^a-z0-9]", "", s.lower())
 
 
+def hyphen_to_camel(s):
+    return re.sub(r"-([a-z])", lambda v: v[1].upper(), s)
+
+
 def camel(s):
     if s.startswith(("data-", "aria-")):
         return s
-    return re.sub(r"-([a-z])", lambda v: v[1].upper(), s)
+    return hyphen_to_camel(s)
 
 
 def norm_lang(lang):
@@ -149,6 +154,10 @@ def tables(text):
             if not (has_type and has_default or tags[0] in FIELDS and (has_type or has_default)):
                 continue
             type_col = next((j for j, v in enumerate(tags) if v in TYPES), None)
+            default_cols = [j for j, v in enumerate(tags) if v in DEFAULTS - {"只读值"}]
+            default_col = default_cols[0] if len(default_cols) == 1 else None
+            width = len(tags)
+            simple_type = sum(v in TYPES for v in tags) == 1
             active = {
                 "title": title,
                 "heading": list(heads.values())[-3:],
@@ -167,6 +176,12 @@ def tables(text):
                     "raw": f[0],
                     "key": f[1],
                     "line": i + 1,
+                    "literal": normalize_literal(row[default_col])
+                    if default_col and len(row) == width
+                    else None,
+                    "type": row[type_col]
+                    if type_col and simple_type and len(row) == width
+                    else None,
                     "parameters": named_parameters(row[type_col])
                     if type_col is not None and type_col < len(row)
                     else [],

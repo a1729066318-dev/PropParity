@@ -9,7 +9,7 @@ import subprocess
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
 
-from propparity.markdown_api import GENERIC, keys, slug
+from propparity.markdown_api import GENERIC, hyphen_to_camel, keys, slug
 
 APP = Path(__file__).resolve().parent
 EXT = (".ts", ".tsx", ".vue", ".js", ".jsx")
@@ -84,7 +84,7 @@ def public_key(k, values, kind):
         or kind not in {"defineProps", "vue-options"}
     ):
         return k
-    alt = re.sub(r"-([a-z])", lambda v: v[1].upper(), k)
+    alt = hyphen_to_camel(k)
     return alt if alt in values else k
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Compare literal defaults from Vue prop options and typed React destructuring with each documented language.
+- Flag single values documented as arrays, arrays documented as single values and primitive types documented in place of Record mappings.
+- Show source lines and per-cell coverage. Keep the existing conflict threshold.
+- Suppress spelling suggestions for matching kebab-case data and ARIA attributes.
+
 ## 0.3.0 — 2026-12-25
 
 - Package the offline scanner as a Python wheel and source distribution with a console command.

@@ -42,6 +42,37 @@ function parse(path, text, kind, offset, out) {
       x = x.expression || x.type;
     return x;
   };
+  // Keep exact literal spellings. A template string, identifier, or expression
+  // must never be evaluated or turned into a value by stripping punctuation.
+  function literal(raw) {
+    const v = unwrap(raw);
+    if (!v) return;
+    if (
+      v.kind === ts.SyntaxKind.TrueKeyword ||
+      v.kind === ts.SyntaxKind.FalseKeyword ||
+      ts.isNumericLiteral(v) ||
+      (ts.isPrefixUnaryExpression(v) &&
+        v.operator === ts.SyntaxKind.MinusToken &&
+        ts.isNumericLiteral(v.operand))
+    )
+      return [line(v), v.getText(source)];
+  }
+  function cleanObject(v) {
+    if (!v || !ts.isObjectLiteralExpression(v)) return false;
+    const names = v.properties.map((m) => named(m.name));
+    return names.every(Boolean) && new Set(names).size === names.length;
+  }
+  function vueDefault(m) {
+    if (!ts.isPropertyAssignment(m)) return;
+    const opts = unwrap(m.initializer);
+    if (!cleanObject(opts)) return;
+    const get = (key) => opts.properties.find((p) => named(p.name) === key);
+    const type = unwrap(get("type")?.initializer);
+    const result = literal(get("default")?.initializer);
+    if (!type || !result || !ts.isIdentifier(type)) return;
+    const boolean = ["true", "false"].includes(result[1]);
+    if (type.text === (boolean ? "Boolean" : "Number")) return result;
+  }
   function readBlock(id, n, label, value, heritage = []) {
     const members = [],
       refs = [],
@@ -142,6 +173,10 @@ function parse(path, text, kind, offset, out) {
         skip.push(line(v));
         return;
       }
+      const directVue =
+        (["vue-options", "defineProps", "props-file"].includes(label) ||
+          (label === "object" && /props$/i.test(id))) &&
+        cleanObject(v);
       for (const m of list) {
         if (ts.isSpreadAssignment(m)) {
           collect(m.expression);
@@ -150,6 +185,14 @@ function parse(path, text, kind, offset, out) {
         const key = named(m.name);
         if (key) {
           members.push([key, line(m)]);
+          if (directVue) {
+            const value = vueDefault(m);
+            if (value) out.defaults.push([key, line(m), ...value]);
+          }
+          if (ts.isPropertySignature(m) && m.type) {
+            const type = m.type.getText(source);
+            if (type.length <= 180) out.types.push([key, line(m), type]);
+          }
           const sig = ts.isMethodSignature(m)
             ? m
             : m.type && ts.isFunctionTypeNode(m.type)
@@ -216,7 +259,81 @@ function parse(path, text, kind, offset, out) {
       }
     }
   }
+  // Only accept a local function's own props binding, tied to a named type.
+  // The Python resolver follows the same imports as for the API table.
+  function bindingDefaults(binding, type, component) {
+    if (
+      !binding ||
+      !ts.isObjectBindingPattern(binding) ||
+      !type ||
+      !ts.isTypeReferenceNode(type) ||
+      !named(type.typeName)
+    )
+      return;
+    for (const item of binding.elements) {
+      const key = named(item.propertyName || item.name);
+      const value = literal(item.initializer);
+      if (key && value && ts.isIdentifier(item.name))
+        out.bindings.push([named(type.typeName), component, key, ...value]);
+    }
+  }
+  function reactDefaults(fn) {
+    const first = fn.parameters[0];
+    if (!first || first.initializer || first.dotDotDotToken) return;
+    let declared = first.type,
+      owner = fn.parent;
+    if (
+      ts.isCallExpression(owner) &&
+      owner.arguments[0] === fn &&
+      ["forwardRef", "React.forwardRef"].includes(
+        owner.expression.getText(source),
+      )
+    ) {
+      declared ??= owner.typeArguments?.[1];
+      owner = owner.parent;
+    }
+    if (ts.isVariableDeclaration(owner)) {
+      const type = owner.type;
+      if (
+        type &&
+        ts.isTypeReferenceNode(type) &&
+        [
+          "FC",
+          "React.FC",
+          "FunctionComponent",
+          "React.FunctionComponent",
+        ].includes(type.typeName.getText(source))
+      )
+        declared ??= type.typeArguments?.[0];
+    } else if (!ts.isFunctionDeclaration(fn) || !ts.isSourceFile(owner)) return;
+    const component = named(
+      ts.isFunctionDeclaration(fn) ? fn.name : owner.name,
+    );
+    if (!declared || !/^[A-Z]/.test(component)) return;
+    bindingDefaults(first.name, declared, component);
+    if (!ts.isIdentifier(first.name) || !ts.isBlock(fn.body)) return;
+    const firstStmt = fn.body.statements[0];
+    if (
+      !firstStmt ||
+      !ts.isVariableStatement(firstStmt) ||
+      !(firstStmt.declarationList.flags & ts.NodeFlags.Const)
+    )
+      return;
+    const d = firstStmt.declarationList.declarations[0];
+    if (
+      d?.initializer &&
+      ts.isIdentifier(d.initializer) &&
+      d.initializer.text === first.name.text
+    )
+      bindingDefaults(d.name, declared, component);
+  }
   function visit(n) {
+    if (
+      (ts.isFunctionDeclaration(n) && n.body) ||
+      ts.isArrowFunction(n) ||
+      ts.isFunctionExpression(n)
+    )
+      reactDefaults(n);
     if (ts.isPropertyAssignment(n) && named(n.name) === "props")
       readBlock("vueProps", n, "vue-options", n.initializer);
     if (ts.isCallExpression(n) && named(n.expression) === "defineProps")
@@ -257,6 +374,9 @@ function analyze([path, body]) {
     errors: [],
     def: "",
     parameters: [],
+    defaults: [],
+    bindings: [],
+    types: [],
   };
   if (path.toLowerCase().endsWith(".vue")) {
     const re = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;

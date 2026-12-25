@@ -9,6 +9,18 @@ and MDX pages, matches their parameter tables to local TypeScript, JavaScript
 or Vue declarations, and shows the lines to review. A single invocation handles
 the entire repository.
 
+## Development preview
+
+The source tree adds two review hints beyond the v0.3.0 release. If both
+translations show `40` but a Vue width prop declares `default: 36`, each
+affected row gets a `default-value` notice with the source line. If a table
+says `Message` and the TypeScript prop is `Message[]`, `type-shape` flags
+the missing array brackets. Both checks also work when just one translation
+differs. See [supported forms](docs/matching.md#cell-checks).
+
+To test the preview, install the current checkout with `python -m pip install .`.
+The release download still provides v0.3.0.
+
 ## Try it on the included example
 
 You need **Python 3.10+** and **Node.js 22.13+** on your PATH. From an unpacked source release or a checkout, run
@@ -66,7 +78,7 @@ Start with advisory use. Even the conflict checks are heuristic.
 - Locale suffixes and directories such as `index.en-US.md`, `index.zh-CN.md` and `ja/index.md` work. An unmarked sibling can serve as a base page.
 - The first column must contain a field name. The matcher looks for a type or default column and recognizes a limited set of multilingual headings.
 - TypeScript props, object literals, some local imports and inheritance, Vue script blocks, and React `propTypes` are supported.
-- Ambiguous matches are left unresolved. A missing row can reflect deliberate differences in scope. Generated tables, complex generics and re-exports may be skipped. The scanner does not check translated prose, default-value semantics or general type equivalence.
+- Ambiguous matches are left unresolved. A missing row can reflect deliberate differences in scope. Generated tables, complex generics and re-exports may be skipped. Translated prose, computed defaults and general type equivalence remain outside the scanner's scope.
 
 See the [validation notes](docs/validation.md) for the frozen corpus and sampling limits.
 

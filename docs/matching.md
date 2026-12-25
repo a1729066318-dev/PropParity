@@ -13,6 +13,8 @@
 | `summary.comparable_pairs` | Pairs with a matched set of parameter tables |
 | `summary.linked_pairs` | Pairs with at least one table linked to source |
 | `summary.matched_fields` | Distinct source-backed keys per table pair, summed across all pairs |
+| `summary.default_checks` | Document cells with a comparable literal and a unique source default |
+| `summary.type_checks` | Document cells compared under the supported type rules |
 | `pages[].paths` | Page A and B, with indices 0 and 1 |
 | `tables[].doc_lines` | Header lines, ordered like the page paths |
 | `tables[].declaration` | Entry symbol, declaration site and coverage. `partial` flags known gaps |
@@ -23,6 +25,30 @@
 Each `tables` array belongs to a page. Inspect `unpaired_tables`, `skipped_groups`,
 `ignored`, `skipped_files` and `parse_errors` before interpreting an empty findings list.
 Only detected gaps are reported. The scanner does not count every file excluded by policy.
+
+## Cell checks
+
+These checks run on the linked rows of paired tables. They count individual
+cells, so a problem shared by two translations yields two notices. Each notice
+has `check_side`, `check_line`, `observed`, `expected` and a `source` path and
+line. A page participating in several language pairs can be counted more than
+once. A zero count means that the check had no comparable cells.
+
+- `default-value` reads a separate default column. Supported literals are
+  lowercase booleans and plain decimal numbers, optionally in a single code
+  span. For example, `0.50` compares equal to `0.5`. Strings, units, computed
+  expressions, implicit defaults and placeholder dashes are skipped.
+  Sources include explicit Vue Number and Boolean prop options and named
+  React components with an identifiable props type. Destructuring must be
+  in the first parameter or the first constant declaration in the function.
+  Check whether a wrapper, service or theme overrides the value.
+- `type-shape` compares simple TypeScript property signatures. It flags a
+  named type versus an array of that same type or a primitive versus a
+  simple Record mapping, including Partial or Readonly around the Record.
+  A union, a link to a named type or an unrelated alias needs manual review.
+
+Repeated fields or cells in rows with unexpected widths are skipped. These
+are GitHub notices. Only `--fail-on-findings` treats them as failures.
 
 ## Boundaries
 

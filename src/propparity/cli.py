@@ -33,6 +33,8 @@ def explain(item):
     file, line = item["source"]
     if kind == "callback-order":
         detail = f"{field}: ({', '.join(item['observed'])}) vs ({', '.join(item['expected'])})"
+    elif kind in {"default-value", "type-shape"}:
+        detail = f"{field} documents {item['observed']}, source declares {item['expected']}"
     elif kind == "possible-omission":
         detail = f"Check whether this table should also document {field}"
     elif kind == "shared-spelling-hint":
@@ -90,6 +92,10 @@ def show(report, verbose=False):
     print(
         f"Fields linked: {s['matched_fields']} | parse errors: {s['parse_errors']} | skipped files: {s['skipped_files']}"
     )
+    if s.get("default_checks") or s.get("type_checks"):
+        print(
+            f"Cells compared with source: {s['default_checks']} defaults, {s['type_checks']} types"
+        )
     if s["deferred_hints"]:
         print("Deferred for section review:", s["deferred_hints"])
     if verbose:
