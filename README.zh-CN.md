@@ -1,0 +1,47 @@
+# PropParity
+
+[English](README.md) · [下载 v0.3.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.3.0) · [匹配规则](docs/matching.md) · [持续集成](docs/ci.md) · [验证记录](docs/validation.md)
+
+把多语言组件文档中的 API 参数表与本地源码交叉核对。即使中英文表里写着相同的错字，也能从类型声明找到线索。所有结果附带文件名和行号，工具不会修改目标项目。
+
+## 运行示例
+
+需要 Python 3.10 以上和 Node.js 22.13 以上。Windows 解压源码后双击 `run-windows.cmd`，直接回车即可试用。也可以把包含文档和源码的本地项目目录拖到该文件上。
+
+在源码目录执行以下命令可以安装命令行工具。
+
+```sh
+python -m pip install .
+propparity examples
+```
+
+也可以将预构建的 wheel 放在当前目录后离线安装。
+
+```sh
+python -m pip install --no-index ./propparity-0.3.0-py3-none-any.whl
+python -m propparity --version
+```
+
+从源码构建时需要 Hatchling。扫描时无需联网、模型密钥或目标项目的依赖。示例文件特意保留三条线索，包括英中共同拼错、中文回调参数顺序不同、英日字段名不一致。
+
+## 检查自己的仓库
+
+```sh
+propparity ./my-library --verbose
+propparity ./my-library --json > report.json
+propparity ./my-library --github
+```
+
+源码和 Markdown 或 MDX 文档须在同一个扫描根目录内。表格第一列应为字段名。通过名称、表格标题、组件路径和字段交集定位声明。复杂类型、动态生成的页面、跨包重导出和不同平台分支可能漏读。
+
+| 结果 | 建议操作 |
+| --- | --- |
+| `different-name`、`repeated-name` | 对照另一语言的同一行，核对拼写或重复占位 |
+| `callback-order` | 对照声明与实际调用，核对具名参数的顺序 |
+| `shared-spelling-hint` | 两份表采用相同写法，先排除命名映射和别名 |
+| `possible-omission` | 检查另一表是否应补行，先排除其他章节和版本差异 |
+| `ambiguous`、`unresolved` | 当前无法可靠定位，页面仍待人工检查 |
+
+默认退出码 0 代表至少有一对表定位到了源码。`--fail-on-conflicts` 仅在名称差异、重复占位或回调顺序冲突时返回 1。`--fail-on-findings` 对任何提示返回 1。没有定位到表或命令失败时返回 2。先使用提示模式，核查项目内误报后再考虑阻断合并。
+
+项目自身采用 [MIT](LICENSE)，所附 TypeScript 解析器保留[上游许可](THIRD_PARTY_NOTICES.md)。

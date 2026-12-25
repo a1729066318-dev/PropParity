@@ -1,0 +1,168 @@
+"""Command-line reporting and exit policy."""
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from propparity import __version__
+from propparity.crosscheck import scan
+
+CONFLICTS = frozenset({"different-name", "repeated-name", "callback-order"})
+
+
+def findings(report):
+    for page in report["pages"]:
+        for table in page["tables"]:
+            for finding in table["findings"]:
+                yield page, table, finding
+
+
+def locations(page, table, item):
+    """Return stable file/line positions, including both sides of a shared typo."""
+    if item["kind"] == "shared-spelling-hint":
+        return list(zip(page["paths"], item["lines"]))
+    side = item["check_side"]
+    return [(page["paths"][side], item.get("check_line", table["doc_lines"][side]))]
+
+
+def explain(item):
+    kind = item["kind"]
+    field = item["field"]
+    file, line = item["source"]
+    if kind == "callback-order":
+        detail = f"{field}: ({', '.join(item['observed'])}) vs ({', '.join(item['expected'])})"
+    elif kind == "possible-omission":
+        detail = f"Check whether this table should also document {field}"
+    elif kind == "shared-spelling-hint":
+        detail = f"Both tables use {item['observed']}. Check against {field}"
+    else:
+        detail = f"Check {item['observed']} against {field} in the other table"
+    return f"{kind}: {detail} (source {file}:{line})"
+
+
+def escape(value, prop=False):
+    value = str(value).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    if prop:
+        value = value.replace(":", "%3A").replace(",", "%2C")
+    return value
+
+
+def show_github(report, root):
+    """Print file annotations with paths relative to the checkout."""
+    try:
+        prefix = root.resolve().relative_to(Path.cwd().resolve())
+    except ValueError:
+        prefix = Path()
+    for page, table, item in findings(report):
+        level = "warning" if item["kind"] in CONFLICTS else "notice"
+        for path, line in locations(page, table, item):
+            target = escape((prefix / path).as_posix(), prop=True)
+            print(
+                f"::{level} file={target},line={int(line)},title=PropParity::{escape(explain(item))}"
+            )
+    s = report["summary"]
+    if not s["linked_tables"]:
+        print(
+            "::warning title=PropParity::No source-linked tables. Check paths and supported formats."
+        )
+    if s["parse_errors"] or s["skipped_files"]:
+        print(
+            f"::warning title=PropParity::Partial scan. Parse failures {s['parse_errors']}, skipped files {s['skipped_files']}."
+        )
+    print(
+        f"PropParity: {s['linked_pairs']} of {s['pairs']} document pairs linked. "
+        f"{s['linked_tables']} of {s['paired_tables']} table pairs linked. "
+        f"{sum(s['finding_types'].values())} review hints."
+    )
+
+
+def show(report, verbose=False):
+    s = report["summary"]
+    print(
+        f"Document pairs: {s['pairs']} | comparable: {s['comparable_pairs']} | linked: {s['linked_pairs']}"
+    )
+    print(
+        f"Table pairs: {s['paired_tables']} | linked: {s['linked_tables']} | "
+        f"ambiguous: {s['ambiguous_tables']} | unresolved: {s['unresolved_tables']}"
+    )
+    print(
+        f"Fields linked: {s['matched_fields']} | parse errors: {s['parse_errors']} | skipped files: {s['skipped_files']}"
+    )
+    if s["deferred_hints"]:
+        print("Deferred for section review:", s["deferred_hints"])
+    if verbose:
+        for page in report["pages"]:
+            print("\n" + " <> ".join(page["paths"]) + " [" + page["status"] + "]")
+            for table in page["tables"]:
+                decl = table["declaration"]
+                name = f"{decl['file']}:{decl['line']} {decl['name']}" if decl else table["status"]
+                print(" ", table["doc_lines"], name)
+        for path in report["parse_errors"]:
+            print("  Parse error:", path)
+    for page, table, item in findings(report):
+        positions = ", ".join(f"{file}:{line}" for file, line in locations(page, table, item))
+        print(f"{positions}  {explain(item)}")
+    if not s["linked_tables"]:
+        print("No source-linked tables. Check your input directory and document format.")
+    else:
+        print(
+            f"{sum(s['finding_types'].values())} review hints. Unmatched sections remain unchecked."
+        )
+
+
+def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    cli = argparse.ArgumentParser(
+        prog="propparity",
+        description="Check localized Markdown API tables against JS, TS and Vue declarations.",
+    )
+    cli.add_argument("--version", action="version", version="%(prog)s " + __version__)
+    cli.add_argument(
+        "root",
+        type=Path,
+        help="path to a local repository containing documentation and source files",
+    )
+    fmt = cli.add_mutually_exclusive_group()
+    fmt.add_argument(
+        "--json", action="store_true", help="write the full structured report to stdout"
+    )
+    fmt.add_argument(
+        "--github", action="store_true", help="emit GitHub Actions annotations from a checkout root"
+    )
+    fmt.add_argument(
+        "--verbose", action="store_true", help="show linked declarations and unresolved tables"
+    )
+    fail = cli.add_mutually_exclusive_group()
+    fail.add_argument(
+        "--fail-on-findings",
+        action="store_true",
+        help="exit 1 for any review hint, including possible omissions",
+    )
+    fail.add_argument(
+        "--fail-on-conflicts",
+        action="store_true",
+        help="exit 1 for different names, repeated names or callback order only",
+    )
+    args = cli.parse_args(argv)
+    try:
+        result = scan(args.root)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        cli.error(escape(exc) if args.github else str(exc))
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.github:
+        show_github(result, args.root)
+    else:
+        show(result, args.verbose)
+    s = result["summary"]
+    if not s["linked_tables"]:
+        return 2
+    if args.fail_on_findings and s["pairs_with_findings"]:
+        return 1
+    if args.fail_on_conflicts and CONFLICTS.intersection(s["finding_types"]):
+        return 1
+    return 0

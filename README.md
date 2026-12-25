@@ -1,0 +1,81 @@
+# PropParity
+
+**Check localized API reference tables against the source that implements them.**
+
+[简体中文](README.zh-CN.md) · [Download v0.3.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.3.0) · [How matching works](docs/matching.md) · [CI guide](docs/ci.md) · [Contributing](CONTRIBUTING.md)
+
+Two translations can agree on the same misspelling. PropParity pairs Markdown
+and MDX pages, matches their parameter tables to local TypeScript, JavaScript
+or Vue declarations, and shows the lines to review. A single invocation handles
+the entire repository.
+
+## Try it on the included example
+
+You need **Python 3.10+** and **Node.js 22.13+** on your PATH. From an unpacked source release or a checkout, run
+
+```sh
+python -m pip install .
+propparity examples
+```
+
+For a prebuilt wheel, use `python -m pip install --no-index ./propparity-0.3.0-py3-none-any.whl`
+in the directory containing the file. Building from source requires Hatchling.
+Scanning is offline and has no pip runtime dependencies. The bundled TypeScript
+parser reads text over standard input. It does not load the target project's
+configuration or execute its components.
+
+On Windows, double-click `run-windows.cmd` in the source tree and press Enter for
+the demo, or drop a local checkout onto it for a Chinese-language summary.
+
+| Demo input | Evidence | Result |
+| --- | --- | --- |
+| English and Chinese both say `selectdColor` | `types.ts` line 4 declares `selectedColor` | Shared spelling hint |
+| Chinese says `(event, active)` | English and the callback declaration put `active` first | Callback order conflict |
+| English and Japanese disagree | Japanese matches the declaration | Different names |
+
+The [demo](examples/chip) intentionally raises three hints across two page pairs.
+The default exit status is still 0 when source-linked tables were checked.
+
+## Use it on your project
+
+```sh
+propparity ./my-library --verbose
+propparity ./my-library --json > report.json
+propparity ./my-library --github --fail-on-conflicts
+```
+
+`python -m propparity` works in place of the console command after installation.
+Use a directory containing **both** the docs and the source files. Run from the
+checkout root for repository-relative GitHub annotations. No files are rewritten.
+
+| Option | Use |
+| --- | --- |
+| `--verbose` | Inspect matched declarations, ambiguous candidates and unlinked tables |
+| `--json` | Capture field evidence, file paths, line numbers, skipped rows and coverage |
+| `--github` | Emit GitHub Actions annotations. A shared spelling hint annotates both pages |
+| `--fail-on-conflicts` | Exit 1 on different names, repeated replacements or callback order mismatches |
+| `--fail-on-findings` | Exit 1 for any review hint, including possible omissions and spelling suggestions |
+
+The three output modes are mutually exclusive. Choose at most one failure policy.
+Exit 2 means no table was linked or the command could not finish. An uncovered scan
+still produces a JSON report with `--json`. A command error goes to stderr.
+Start with advisory use. Even the conflict checks are heuristic.
+
+## What to expect
+
+- Locale suffixes and directories such as `index.en-US.md`, `index.zh-CN.md` and `ja/index.md` work. An unmarked sibling can serve as a base page.
+- The first column must contain a field name. The matcher looks for a type or default column and recognizes a limited set of multilingual headings.
+- TypeScript props, object literals, some local imports and inheritance, Vue script blocks, and React `propTypes` are supported.
+- Ambiguous matches are left unresolved. A missing row can reflect deliberate differences in scope. Generated tables, complex generics and re-exports may be skipped. The scanner does not check translated prose, default-value semantics or general type equivalence.
+
+See the [validation notes](docs/validation.md) for the frozen corpus and sampling limits.
+
+## Development
+
+```sh
+python -m pip install -e .
+python -m unittest discover
+python scripts/verify_vendor.py
+```
+
+[MIT](LICENSE) for PropParity. The bundled TypeScript compiler retains its [upstream license and notices](THIRD_PARTY_NOTICES.md).

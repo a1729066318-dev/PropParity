@@ -1,0 +1,302 @@
+"use strict";
+// Parse only text received on stdin. Never load project dependencies or configurations.
+const ts = require("./vendor/typescript.js");
+const readline = require("node:readline");
+const named = (n) =>
+  n && (ts.isIdentifier(n) || ts.isStringLiteral(n) || ts.isNumericLiteral(n))
+    ? n.text
+    : "";
+const codeExt = {
+  ts: ts.ScriptKind.TS,
+  tsx: ts.ScriptKind.TSX,
+  js: ts.ScriptKind.JSX,
+  jsx: ts.ScriptKind.JSX,
+};
+function parse(path, text, kind, offset, out) {
+  const source = ts.createSourceFile(
+    path,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    kind,
+  );
+  const line = (n) =>
+    offset + source.getLineAndCharacterOfPosition(n.getStart(source)).line + 1;
+  if (source.parseDiagnostics.length) {
+    out.errors.push({
+      line: line(source) + 0,
+      count: source.parseDiagnostics.length,
+    });
+    return;
+  }
+  const unwrap = (x) => {
+    while (
+      x &&
+      (ts.isParenthesizedExpression(x) ||
+        ts.isParenthesizedTypeNode(x) ||
+        ts.isAsExpression(x) ||
+        ts.isSatisfiesExpression(x) ||
+        ts.isNonNullExpression(x) ||
+        ts.isTypeAssertionExpression(x))
+    )
+      x = x.expression || x.type;
+    return x;
+  };
+  function readBlock(id, n, label, value, heritage = []) {
+    const members = [],
+      refs = [],
+      skip = [];
+    function collect(raw) {
+      const v = unwrap(raw);
+      if (!v) return;
+      if (ts.isIntersectionTypeNode(v)) {
+        for (const part of v.types) collect(part);
+        return;
+      }
+      if (ts.isTypeReferenceNode(v)) {
+        const key = named(v.typeName);
+        if (
+          [
+            "Readonly",
+            "Partial",
+            "Required",
+            "PropsWithChildren",
+            "ExtractPropTypes",
+            "ExtractPublicPropTypes",
+          ].includes(key)
+        ) {
+          collect(v.typeArguments?.[0]);
+          return;
+        }
+        if (key === "Pick" || key === "Omit") {
+          const [base, keys] = v.typeArguments || [];
+          if (!base || !keys || !ts.isTypeReferenceNode(base)) {
+            skip.push(line(v));
+            return;
+          }
+          const names = (ts.isUnionTypeNode(keys) ? keys.types : [keys]).map(
+            (k) => (ts.isLiteralTypeNode(k) ? named(k.literal) : ""),
+          );
+          if (names.length && names.every(Boolean) && named(base.typeName))
+            refs.push({ name: named(base.typeName), op: key, keys: names });
+          else skip.push(line(v));
+          return;
+        }
+        if (key) refs.push({ name: key });
+        else skip.push(line(v));
+        return;
+      }
+      if (ts.isTypeQueryNode(v)) {
+        const k = named(v.exprName);
+        if (k) refs.push({ name: k });
+        return;
+      }
+      if (ts.isIdentifier(v)) {
+        refs.push({ name: v.text });
+        return;
+      }
+      if (
+        ts.isArrowFunction(v) ||
+        ts.isFunctionDeclaration(v) ||
+        ts.isFunctionExpression(v)
+      ) {
+        if (v.body && ts.isBlock(v.body)) {
+          const ret = v.body.statements.filter(ts.isReturnStatement);
+          if (ret.length === 1) collect(ret[0].expression);
+        } else collect(v.body);
+        return;
+      }
+      if (ts.isCallExpression(v)) {
+        const callee = named(v.expression);
+        if (
+          [
+            "defineProps",
+            "buildProps",
+            "definePropType",
+            "createProps",
+            "withDefaults",
+            "mergeProps",
+            "defineComponentProps",
+          ].includes(callee)
+        ) {
+          if (callee === "mergeProps") {
+            v.arguments.forEach(collect);
+            return;
+          }
+          collect(v.typeArguments?.[0] || v.arguments[0]);
+        } else skip.push(line(v));
+        return;
+      }
+      if (ts.isArrayLiteralExpression(v)) {
+        for (const key of v.elements)
+          if (ts.isStringLiteral(key)) members.push([key.text, line(key)]);
+        return;
+      }
+      const list =
+        ts.isInterfaceDeclaration(v) || ts.isTypeLiteralNode(v)
+          ? v.members
+          : ts.isObjectLiteralExpression(v)
+            ? v.properties
+            : null;
+      if (!list) {
+        skip.push(line(v));
+        return;
+      }
+      for (const m of list) {
+        if (ts.isSpreadAssignment(m)) {
+          collect(m.expression);
+          continue;
+        }
+        const key = named(m.name);
+        if (key) {
+          members.push([key, line(m)]);
+          const sig = ts.isMethodSignature(m)
+            ? m
+            : m.type && ts.isFunctionTypeNode(m.type)
+              ? m.type
+              : null;
+          if (
+            sig &&
+            sig.parameters.length > 1 &&
+            sig.parameters.every(
+              (p) => ts.isIdentifier(p.name) && !p.dotDotDotToken,
+            )
+          ) {
+            const args = sig.parameters.map((p) => p.name.text);
+            if (new Set(args).size === args.length)
+              out.parameters.push([key, line(m), args]);
+          }
+        } else skip.push(line(m));
+      }
+    }
+    for (const clause of heritage)
+      for (const type of clause.types) {
+        const key = named(type.expression);
+        if (key) refs.push({ name: key });
+        else skip.push(line(type));
+      }
+    collect(value);
+    if (id && (members.length || refs.length))
+      out.blocks.push({ id, label, line: line(n), members, refs, skip });
+  }
+  for (const n of source.statements) {
+    if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
+      const spec = n.moduleSpecifier.text,
+        clause = n.importClause;
+      if (clause?.name) out.imports.push([clause.name.text, spec, "default"]);
+      const b = clause?.namedBindings;
+      if (b && ts.isNamedImports(b))
+        for (const item of b.elements)
+          out.imports.push([
+            item.name.text,
+            spec,
+            named(item.propertyName) || item.name.text,
+          ]);
+    }
+    if (ts.isInterfaceDeclaration(n))
+      readBlock(n.name.text, n, "interface", n, n.heritageClauses);
+    else if (ts.isTypeAliasDeclaration(n))
+      readBlock(n.name.text, n, "type", n.type);
+    else if (ts.isFunctionDeclaration(n) && /props/i.test(named(n.name)))
+      readBlock(named(n.name), n, "factory", n);
+    else if (ts.isVariableStatement(n)) {
+      for (const d of n.declarationList.declarations) {
+        const id = named(d.name),
+          v = unwrap(d.initializer);
+        if (!v || !id) continue;
+        if (ts.isObjectLiteralExpression(v) || /props/i.test(id))
+          readBlock(id, d, "object", v);
+      }
+    } else if (ts.isExportAssignment(n)) {
+      const v = unwrap(n.expression);
+      if (ts.isIdentifier(v)) out.def = v.text;
+      if (ts.isObjectLiteralExpression(v) && /props?(\.[^/]+)?$/i.test(path)) {
+        readBlock("defaultPropsMap", n, "props-file", v);
+        out.def = "defaultPropsMap";
+      }
+    }
+  }
+  function visit(n) {
+    if (ts.isPropertyAssignment(n) && named(n.name) === "props")
+      readBlock("vueProps", n, "vue-options", n.initializer);
+    if (ts.isCallExpression(n) && named(n.expression) === "defineProps")
+      readBlock("defineProps", n, "defineProps", n);
+    if (
+      ts.isBinaryExpression(n) &&
+      n.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isPropertyAccessExpression(n.left) &&
+      n.left.name.text === "propTypes"
+    ) {
+      readBlock(
+        (named(n.left.expression) || "React") + "Props",
+        n,
+        "propTypes",
+        n.right,
+      );
+    }
+    if (
+      ts.isPropertyDeclaration(n) &&
+      named(n.name) === "propTypes" &&
+      n.initializer
+    )
+      readBlock(
+        (named(n.parent.name) || "React") + "Props",
+        n,
+        "propTypes",
+        n.initializer,
+      );
+    ts.forEachChild(n, visit);
+  }
+  visit(source);
+}
+function analyze([path, body]) {
+  const out = {
+    path,
+    blocks: [],
+    imports: [],
+    errors: [],
+    def: "",
+    parameters: [],
+  };
+  if (path.toLowerCase().endsWith(".vue")) {
+    const re = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+    const noComments = body.replace(/<!--[\s\S]*?-->/g, (v) =>
+      v.replace(/[^\n]/g, " "),
+    );
+    for (const m of noComments.matchAll(re)) {
+      const start = m.index + m[0].indexOf(">") + 1;
+      const kind = /lang\s*=\s*['"](?:j|t)sx['"]/i.test(m[1])
+        ? ts.ScriptKind.TSX
+        : ts.ScriptKind.TS;
+      parse(path, m[2], kind, body.slice(0, start).split("\n").length - 1, out);
+    }
+  } else
+    parse(
+      path,
+      body,
+      codeExt[path.split(".").pop().toLowerCase()] || ts.ScriptKind.TS,
+      0,
+      out,
+    );
+  return out;
+}
+(async () => {
+  for await (const s of readline.createInterface({
+    input: process.stdin,
+    crlfDelay: Infinity,
+  })) {
+    const item = JSON.parse(s);
+    try {
+      process.stdout.write(JSON.stringify(analyze(item)) + "\n");
+    } catch (e) {
+      process.stdout.write(
+        JSON.stringify({
+          path: item[0],
+          blocks: [],
+          imports: [],
+          errors: [{ code: "parse-failure" }],
+        }) + "\n",
+      );
+    }
+  }
+})();
