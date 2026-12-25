@@ -41,7 +41,8 @@ once. A zero count means that the check had no comparable cells.
   Sources include explicit Vue Number and Boolean prop options and named
   React components with an identifiable props type. Destructuring must be
   in the first parameter or the first constant declaration in the function.
-  Check whether a wrapper, service or theme overrides the value.
+  React bindings are skipped for modules containing a `defaultProps` identifier
+  or string. Check whether a wrapper, service or theme overrides the value.
 - `type-shape` compares simple TypeScript property signatures. It flags a
   named type versus an array of that same type or a primitive versus a
   simple Record mapping, including Partial or Readonly around the Record.

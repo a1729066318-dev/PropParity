@@ -27,6 +27,21 @@ def compare(files, a, b=None):
 
 
 class Tokens(unittest.TestCase):
+    def test_tagged_heading(self):
+        text = doc(("width", "number", "5")).replace("Chip Props", "\x60<Chip>\x60 Props")
+        self.assertEqual(tables(text)[0]["title"], "Chip")
+
+    def test_wrong_columns(self):
+        text = doc(("onEvent", "(a:string,b:string) => void", "5"))
+        for bad in (
+            text.replace("Prop |", "Description |"),
+            text.replace(" | 5 |", " | 5 | extra |"),
+        ):
+            row = tables(bad)[0]["rows"][0]
+            self.assertIsNone(row["literal"])
+            self.assertIsNone(row["type"])
+            self.assertEqual(row["parameters"], [])
+
     def test_decimal_and_boolean(self):
         for raw, out in [
             ("\x60true\x60", "true"),
@@ -91,6 +106,18 @@ class Tokens(unittest.TestCase):
 
 
 class SourceChecks(unittest.TestCase):
+    def test_legacy_or_nested(self):
+        for declaration in [
+            "function Chip({n=3}:ChipProps){} Chip.defaultProps = {n:5}",
+            "const Chip=({n=3}:ChipProps)=>null; Chip['defaultProps']={n:5}",
+            "function demo(){const Chip=({n=3}:ChipProps)=>null}",
+        ]:
+            r, hints = compare(
+                "interface ChipProps {n:number}\n" + declaration, doc(("n", "number", "5"))
+            )
+            self.assertEqual(r["summary"]["default_checks"], 0)
+            self.assertFalse(hints)
+
     def test_shared_vue_default(self):
         files = [
             (

@@ -261,6 +261,8 @@ function parse(path, text, kind, offset, out) {
   }
   // Only accept a local function's own props binding, tied to a named type.
   // The Python resolver follows the same imports as for the API table.
+  const bindings = [];
+  let hasDefaultProps = false;
   function bindingDefaults(binding, type, component) {
     if (
       !binding ||
@@ -274,7 +276,7 @@ function parse(path, text, kind, offset, out) {
       const key = named(item.propertyName || item.name);
       const value = literal(item.initializer);
       if (key && value && ts.isIdentifier(item.name))
-        out.bindings.push([named(type.typeName), component, key, ...value]);
+        bindings.push([named(type.typeName), component, key, ...value]);
     }
   }
   function reactDefaults(fn) {
@@ -293,6 +295,12 @@ function parse(path, text, kind, offset, out) {
       owner = owner.parent;
     }
     if (ts.isVariableDeclaration(owner)) {
+      const statement = owner.parent.parent;
+      if (
+        !ts.isVariableStatement(statement) ||
+        !ts.isSourceFile(statement.parent)
+      )
+        return;
       const type = owner.type;
       if (
         type &&
@@ -328,6 +336,13 @@ function parse(path, text, kind, offset, out) {
       bindingDefaults(d.name, declared, component);
   }
   function visit(n) {
+    // With legacy React defaults a destructuring fallback need never run.
+    // Do not try to infer the React version or the order of wrappers.
+    if (
+      (ts.isIdentifier(n) || ts.isStringLiteral(n)) &&
+      n.text === "defaultProps"
+    )
+      hasDefaultProps = true;
     if (
       (ts.isFunctionDeclaration(n) && n.body) ||
       ts.isArrowFunction(n) ||
@@ -365,6 +380,7 @@ function parse(path, text, kind, offset, out) {
     ts.forEachChild(n, visit);
   }
   visit(source);
+  if (!hasDefaultProps) for (const item of bindings) out.bindings.push(item);
 }
 function analyze([path, body]) {
   const out = {

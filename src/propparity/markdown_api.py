@@ -26,6 +26,7 @@ IGNORE_HEAD = re.compile(
     r"\b(events?|methods?|slots?|css variables?|styles?|emits?|callbacks?|animations?|theme tokens?)\s*$|事件$|方法$|插槽$|样式变量$|イベント$|スロット$",
     re.I,
 )
+CELL_FIELDS = FIELDS | {"parameters", "key", "键名", "method"}
 
 
 def slug(s):
@@ -126,7 +127,10 @@ def tables(text):
         if heading:
             lv = len(heading[1])
             heads = {k: v for k, v in heads.items() if k < lv}
-            component = re.fullmatch(r"\x60?<([A-Z][\w.]*)\s*/?>\x60?", heading[2].strip())
+            component = re.fullmatch(
+                r"\x60?<([A-Z][\w.]*)\s*/?>\x60?(?:\s+(?i:props?|api|attributes|属性|参数))?",
+                heading[2].strip(),
+            )
             heads[lv] = (
                 component[1]
                 if component
@@ -157,6 +161,7 @@ def tables(text):
             default_cols = [j for j, v in enumerate(tags) if v in DEFAULTS - {"只读值"}]
             default_col = default_cols[0] if len(default_cols) == 1 else None
             width = len(tags)
+            named_field = tags[0] in CELL_FIELDS
             simple_type = sum(v in TYPES for v in tags) == 1
             active = {
                 "title": title,
@@ -171,20 +176,18 @@ def tables(text):
             continue
         f = field(row[0])
         if f:
+            aligned = named_field and len(row) == width
+            cell_type = row[type_col] if aligned and type_col and simple_type else None
             active["rows"].append(
                 {
                     "raw": f[0],
                     "key": f[1],
                     "line": i + 1,
                     "literal": normalize_literal(row[default_col])
-                    if default_col and len(row) == width
+                    if aligned and default_col
                     else None,
-                    "type": row[type_col]
-                    if type_col and simple_type and len(row) == width
-                    else None,
-                    "parameters": named_parameters(row[type_col])
-                    if type_col is not None and type_col < len(row)
-                    else [],
+                    "type": cell_type,
+                    "parameters": named_parameters(cell_type) if cell_type else [],
                 }
             )
         else:
