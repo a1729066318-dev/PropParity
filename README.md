@@ -9,6 +9,15 @@ and MDX pages, matches their parameter tables to local TypeScript, JavaScript
 or Vue declarations, and shows the lines to review. A single invocation handles
 the entire repository.
 
+## A fix merged upstream
+
+The English ProCard API omitted `checked` and `onChecked`. PropParity
+found both in the Chinese table and the TypeScript declarations. The
+[upstream fix](https://github.com/ant-design/pro-components/pull/9846)
+explains who controls selection and which click handler runs.
+[Reproduce the before-and-after check](docs/procard.md) with four files
+and the released CLI.
+
 ## New in 0.4.0
 
 PropParity now checks literal defaults and type shapes. If both
