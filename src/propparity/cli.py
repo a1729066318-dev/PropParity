@@ -27,10 +27,9 @@ def locations(page, table, item):
     return [(page["paths"][side], item.get("check_line", table["doc_lines"][side]))]
 
 
-def explain(item):
+def describe(item):
     kind = item["kind"]
     field = item["field"]
-    file, line = item["source"]
     if kind == "callback-order":
         detail = f"{field}: ({', '.join(item['observed'])}) vs ({', '.join(item['expected'])})"
     elif kind in {"default-value", "type-shape"}:
@@ -41,7 +40,12 @@ def explain(item):
         detail = f"Both tables use {item['observed']}. Check against {field}"
     else:
         detail = f"Check {item['observed']} against {field} in the other table"
-    return f"{kind}: {detail} (source {file}:{line})"
+    return f"{kind}: {detail}"
+
+
+def explain(item, prefix=Path()):
+    file, line = item["source"]
+    return f"{describe(item)} (source {(prefix / file).as_posix()}:{line})"
 
 
 def escape(value, prop=False):
@@ -51,19 +55,24 @@ def escape(value, prop=False):
     return value
 
 
+def annotations(rows, prefix):
+    for page, table, item in rows:
+        level = "warning" if item["kind"] in CONFLICTS else "notice"
+        for path, line in locations(page, table, item):
+            target = escape((prefix / path).as_posix(), prop=True)
+            yield (
+                f"::{level} file={target},line={int(line)},title=PropParity::{escape(explain(item, prefix))}"
+            )
+
+
 def show_github(report, root):
     """Print file annotations with paths relative to the checkout."""
     try:
         prefix = root.resolve().relative_to(Path.cwd().resolve())
     except ValueError:
         prefix = Path()
-    for page, table, item in findings(report):
-        level = "warning" if item["kind"] in CONFLICTS else "notice"
-        for path, line in locations(page, table, item):
-            target = escape((prefix / path).as_posix(), prop=True)
-            print(
-                f"::{level} file={target},line={int(line)},title=PropParity::{escape(explain(item))}"
-            )
+    for annotation in annotations(findings(report), prefix):
+        print(annotation)
     s = report["summary"]
     if not s["linked_tables"]:
         print(

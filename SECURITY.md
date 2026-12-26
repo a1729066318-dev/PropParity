@@ -10,3 +10,11 @@ text over standard input and does not load the target's dependencies. The tool
 does not provide a hardened sandbox or enforce a total input size limit. Keep
 untrusted checkouts separate from sensitive material and run with only the
 access needed to read the target. Reports may contain paths and API names.
+
+For GitHub Actions use an isolated, ephemeral runner with `contents: read` and
+`persist-credentials: false`. Pin actions to reviewed commits and use a normal
+`pull_request` trigger. Avoid privileged events, secrets and untrusted build
+steps in the scan job. Use the upstream Action from a trusted revision when
+scanning forks. A local `uses: ./` loads the checkout's own code. The Action
+reads the working tree and optionally Git blobs at a full local commit SHA.
+It sends annotations and a summary to the job log. It does not post comments.

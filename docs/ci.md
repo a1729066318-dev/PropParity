@@ -1,25 +1,96 @@
-# Running in CI
+# GitHub Action
 
-Run at the repository root. Use Python 3.10+ and Node.js 22.13+ on PATH.
-Install a reviewed wheel from your own build artifacts. This example assumes the
-file is in `tools`. Adjust that path to your project.
+[简体中文](ci.zh-CN.md) · [Action metadata](../action.yml) · [Replay results](replays.md)
+
+Run PropParity after checkout in a dedicated read-only job. It compares
+localized Markdown and MDX tables with declarations in the same tree. The
+Action uses its bundled scanner and TypeScript parser. It needs no pip or npm
+install, token input or project build. Use `ubuntu-24.04` with its default
+Python and Node versions or supply Python 3.10+, Node 22.13+ and Git.
+
+## Try one scan
+
+Copy [try-action.yml](try-action.yml) into `.github/workflows/` on the default
+branch. Choose **Actions → Try PropParity → Run workflow**. Inspect the job
+summary for coverage, review locations and source evidence. This manual scan
+reports existing findings. It creates no comments, commits or artifacts.
+
+## Check pull requests
+
+Copy [pull-request.yml](pull-request.yml) to `.github/workflows/propparity.yml`.
+Give the job `contents: read` and use a regular `pull_request` event. For a
+production workflow, pin both actions to reviewed full commit SHAs. The
+[release notes](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.5.0)
+include a pinned example.
 
 ```yaml
-- name: Install the local wheel
-  run: python -m pip install --no-index ./tools/propparity-0.4.0-py3-none-any.whl
-- name: Review localized API references
-  run: propparity . --github
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+  with:
+    fetch-depth: 2
+    persist-credentials: false
+- id: parity
+  uses: a1729066318-dev/PropParity@v0.5.0
+  with:
+    base-sha: ${{ github.event.pull_request.base.sha }}
+    fail-on: never
+    max-annotations: '10'
 ```
 
-`--github` emits file annotations for [GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands).
-Shared spelling hints annotate both localized pages. Possible omissions link to
-the table header on the side to check. One hint may produce two annotations.
+Keep the [default PR merge checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
+so the base is one of its parents. A depth of two provides both parents.
+If you override `ref`, supply a suitable local base and fetch enough history.
+PropParity reads Git blobs directly. It never switches branches or fetches.
+A missing commit stops the job with a diagnostic. Use a full checkout of the
+scan directory. Sparse or modified working trees can change the comparison.
 
-With the default policy, review hints leave the command successful. Missing
-coverage and command errors return 2. Use `--fail-on-conflicts` after reviewing
-your baseline. Use `--fail-on-findings` if all review hints warrant a failing job.
-Export JSON in a separate invocation for evidence and coverage trends.
+## Inputs and policy
 
-Use a normal pull-request event and read-only repository permissions. The
-[example workflow](github-actions.yml) tests and builds the scanner. It is supplied as an inactive example.
-It does not publish packages, create commits or post review comments.
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `path` | `.` | Directory relative to the workspace. Include both source and docs. |
+| `base-sha` | empty | Compare to a local 40-character commit ID. Omit it to report the entire checkout. |
+| `fail-on` | `never` | Advisory. Use `conflicts` for name or callback order conflicts, or `findings` for all hints. |
+| `max-annotations` | `10` | Emit 0–50 file annotations, conflicts first. Counts and failure policy cover every in-scope finding. |
+
+The default is advisory even when no tables link. Strict policies fail when
+nothing links. Invalid settings, missing paths and scanner failures always
+fail. GitHub may limit displayed annotations. The job summary previews up
+to 20 findings and uses the run's repository and SHA for links. Use the
+default checkout for accurate links. One shared spelling hint can annotate
+two files.
+
+| Step output | Meaning |
+| --- | --- |
+| `findings` | In-scope finding count, new only when a base is set |
+| `conflicts` | In-scope `different-name`, `repeated-name` and `callback-order` count |
+| `existing` | Findings shared with the base, zero on a full scan |
+| `dropped` | Base findings no longer reported, zero on a full scan |
+| `linked-tables` | Pairs of tables linked to a source declaration in the current scan |
+| `matched-fields` | Matched fields summed across the current table pairs |
+| `coverage` | `uncovered` if nothing links, `partial` if either scan skipped files or had parse errors, otherwise `linked` |
+
+`linked` does not imply complete coverage. Inspect linked versus paired tables.
+An unmatched or deleted table can also make a finding disappear. Treat
+`dropped` as a review aid. Fewer linked tables trigger a separate warning.
+
+## What counts as new
+
+The scanner examines both revisions with the same implementation, so it can
+flag a changed source default even if no documentation line changed. The
+comparison matches page paths, affected side, declaration name and path,
+source path, category, field and observed or expected values. Line movements
+are ignored. Duplicate occurrences are counted separately. Renames can surface
+old hints as new. A previously unlinked table can also produce new hints.
+
+## Other CI systems
+
+Install the [released wheel](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.5.0)
+with `python -m pip install --no-index ./propparity-0.5.0-py3-none-any.whl`.
+Then run `propparity . --json` or `propparity . --github`. The standalone CLI
+reports the full scan and returns 2 for no coverage. See the
+[CLI flags](../README.md#use-it-on-your-project).
+
+[Development workflow](github-actions.yml) is an inactive example for testing
+PropParity itself. For fork PRs, keep secrets out of the scan job and follow
+[GitHub's secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use).
+See [security notes](../SECURITY.md) for input limits.

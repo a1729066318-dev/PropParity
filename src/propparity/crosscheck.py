@@ -35,6 +35,19 @@ SKIP = {
 LIMIT = 2 * 1024 * 1024
 
 
+def include_directory(name):
+    return not name.startswith(".") and name.lower() not in SKIP
+
+
+def include_file(name):
+    return (
+        not name.startswith(".")
+        and not any(part in name for part in (".test.", ".spec.", ".stories."))
+        and not name.endswith(".min.js")
+        and name.lower().endswith(EXT + (".md", ".mdx"))
+    )
+
+
 def discover(root):
     docs = {}
     src = []
@@ -48,21 +61,12 @@ def discover(root):
         ds[:] = sorted(
             d
             for d in ds
-            if not d.startswith(".")
-            and d.lower() not in SKIP
+            if include_directory(d)
             and not (folder / d).is_symlink()
             and not getattr(folder / d, "is_junction", lambda: False)()
         )
         for f in sorted(fs):
-            if (
-                f.startswith(".")
-                or ".test." in f
-                or ".spec." in f
-                or ".stories." in f
-                or f.endswith(".min.js")
-            ):
-                continue
-            if not f.lower().endswith(EXT + (".md", ".mdx")):
+            if not include_file(f):
                 continue
             p = folder / f
             path = p.relative_to(root).as_posix()

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — 2026-12-26
+
+- Add a read-only composite GitHub Action with file annotations, job summaries and seven outputs.
+- Compare a checkout against a local base commit. Ignore line shifts and count repeated findings individually.
+- Keep existing findings out of optional PR gates. Report lost table coverage separately.
+- Share file inclusion and annotation rules with the CLI. CLI flags and exit codes are unchanged.
+
 ## 0.4.0 — 2026-12-25
 
 - Compare literal defaults from Vue prop options and typed React destructuring with each documented language.

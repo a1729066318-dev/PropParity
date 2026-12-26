@@ -2,12 +2,33 @@
 
 **Check localized API reference tables against the source that implements them.**
 
-[简体中文](README.zh-CN.md) · [Download v0.4.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.4.0) · [How matching works](docs/matching.md) · [CI guide](docs/ci.md) · [Contributing](CONTRIBUTING.md)
+[简体中文](README.zh-CN.md) · [Download v0.5.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.5.0) · [How matching works](docs/matching.md) · [CI guide](docs/ci.md) · [Contributing](CONTRIBUTING.md)
 
 Two translations can agree on the same misspelling. PropParity pairs Markdown
 and MDX pages, matches their parameter tables to local TypeScript, JavaScript
 or Vue declarations, and shows the lines to review. A single invocation handles
 the entire repository.
+
+## Catch new issues on pull requests
+
+Copy [this workflow](docs/pull-request.yml) to `.github/workflows/propparity.yml`.
+On `ubuntu-24.04`, the Action runs directly after checkout. No package install,
+API key or comment permission is needed.
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+  with:
+    fetch-depth: 2
+    persist-credentials: false
+- uses: a1729066318-dev/PropParity@v0.5.0
+  with:
+    base-sha: ${{ github.event.pull_request.base.sha }}
+```
+
+The Action compares the default PR merge checkout with its base, annotates
+new findings and summarizes coverage. Existing findings stay out of the gate.
+Start in advisory mode. Try a [one-off scan](docs/try-action.yml) first or
+see [policies and outputs](docs/ci.md) and [six PR replays](docs/replays.md).
 
 ## A fix merged upstream
 
@@ -18,7 +39,7 @@ explains who controls selection and which click handler runs.
 [Reproduce the before-and-after check](docs/procard.md) with four files
 and the released CLI.
 
-## New in 0.4.0
+## Cell-level checks
 
 PropParity now checks literal defaults and type shapes. If both
 translations show `40` but a Vue width prop declares `default: 36`, each
@@ -38,7 +59,7 @@ python -m pip install .
 propparity examples
 ```
 
-For a prebuilt wheel, use `python -m pip install --no-index ./propparity-0.4.0-py3-none-any.whl`
+For a prebuilt wheel, use `python -m pip install --no-index ./propparity-0.5.0-py3-none-any.whl`
 in the directory containing the file. Building from source requires Hatchling.
 Scanning is offline and has no pip runtime dependencies. The bundled TypeScript
 parser reads text over standard input. It does not load the target project's

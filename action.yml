@@ -1,0 +1,53 @@
+name: PropParity
+description: Check translated Markdown API tables against local TypeScript, JavaScript and Vue declarations
+author: PropParity contributors
+branding:
+  icon: book-open
+  color: blue
+inputs:
+  path:
+    description: Directory under the checkout containing documentation and source
+    default: '.'
+  base-sha:
+    description: Optional full commit SHA already in the checkout. Only new findings will be reported
+    default: ''
+  fail-on:
+    description: 'Choose never (advisory), conflicts, or findings'
+    default: never
+  max-annotations:
+    description: 'Maximum file annotations to emit (0 to 50). Counts and policy still cover all findings'
+    default: '10'
+outputs:
+  findings:
+    description: Findings in scope, excluding existing ones when comparing with a base
+    value: ${{ steps.check.outputs.findings }}
+  conflicts:
+    description: Name and callback conflicts in scope
+    value: ${{ steps.check.outputs.conflicts }}
+  existing:
+    description: Findings shared with the base, or zero for a full scan
+    value: ${{ steps.check.outputs.existing }}
+  dropped:
+    description: Base findings no longer reported, including any lost coverage
+    value: ${{ steps.check.outputs.dropped }}
+  linked-tables:
+    description: Number of table pairs linked to a source declaration
+    value: ${{ steps.check.outputs.linked-tables }}
+  matched-fields:
+    description: Number of fields linked across table pairs
+    value: ${{ steps.check.outputs.matched-fields }}
+  coverage:
+    description: 'linked, partial, or uncovered'
+    value: ${{ steps.check.outputs.coverage }}
+runs:
+  using: composite
+  steps:
+    - name: Check localized API tables
+      id: check
+      shell: bash
+      env:
+        PP_PATH: ${{ inputs.path }}
+        PP_BASE: ${{ inputs.base-sha }}
+        PP_FAIL_ON: ${{ inputs.fail-on }}
+        PP_MAX_ANNOTATIONS: ${{ inputs.max-annotations }}
+      run: python -I -B -S "$GITHUB_ACTION_PATH/scripts/run_action.py"

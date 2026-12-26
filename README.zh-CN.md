@@ -1,16 +1,34 @@
 # PropParity
 
-[English](README.md) · [下载 v0.4.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.4.0) · [匹配规则](docs/matching.md) · [持续集成](docs/ci.md) · [验证记录](docs/validation.md)
+[English](README.md) · [下载 v0.5.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.5.0) · [匹配规则](docs/matching.md) · [持续集成](docs/ci.zh-CN.md) · [验证记录](docs/validation.md)
 
 把多语言组件文档中的 API 参数表与本地源码交叉核对。即使中英文表里写着相同的错字，也能从类型声明找到线索。所有结果附带文件名和行号，工具不会修改目标项目。
+
+## 在 GitHub 的 PR 中只看新增问题
+
+将[完整工作流](docs/pull-request.yml)保存为 `.github/workflows/propparity.yml`。
+使用 `ubuntu-24.04` 和只读的 `contents: read` 权限，无需安装依赖、配置密钥或授予评论权限。
+
+```yaml
+- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+  with:
+    fetch-depth: 2
+    persist-credentials: false
+- uses: a1729066318-dev/PropParity@v0.5.0
+  with:
+    base-sha: ${{ github.event.pull_request.base.sha }}
+```
+
+默认比较 PR 合并预览和目标分支，只标注新增提示。历史问题单独计数，默认不会因提示而失败。
+可以先[手动试跑一次](docs/try-action.yml)，再看[接入选项](docs/ci.zh-CN.md)和[六次 PR 回放](docs/replays.md)。
 
 ## 已合并的文档修复
 
 ProCard 英文 API 表漏掉了 `checked` 和 `onChecked`。PropParity 从中文表格和 TypeScript 声明里找到了这两个属性。核对组件实现后，我们补充了选中状态的控制方式和点击回调的优先级。[上游已合并这次修复](https://github.com/ant-design/pro-components/pull/9846)。用公开版工具和四份文件即可[复现修复前后的检查结果](docs/procard.md)。
 
-## 0.4.0 新功能
+## 单元格检查
 
-新增默认值和类型结构两种复查提示。比如中英文都写宽度为 `40`，Vue 属性声明却是 `default: 36`，工具会分别标出两个文档行号及默认值的声明位置。又如表格写 `Message`，TypeScript 声明为 `Message[]`，工具会标出缺少数组括号的页面。两种语言中只有一份写错时，提示只指向对应的行。
+支持默认值和类型结构两种复查提示。比如中英文都写宽度为 `40`，Vue 属性声明却是 `default: 36`，工具会分别标出两个文档行号及默认值的声明位置。又如表格写 `Message`，TypeScript 声明为 `Message[]`，工具会标出缺少数组括号的页面。两种语言中只有一份写错时，提示只指向对应的行。
 
 这两种提示默认不阻断构建。具体支持范围见[匹配规则](docs/matching.md#cell-checks)。
 
@@ -28,7 +46,7 @@ propparity examples
 也可以将预构建的 wheel 放在当前目录后离线安装。
 
 ```sh
-python -m pip install --no-index ./propparity-0.4.0-py3-none-any.whl
+python -m pip install --no-index ./propparity-0.5.0-py3-none-any.whl
 python -m propparity --version
 ```
 
