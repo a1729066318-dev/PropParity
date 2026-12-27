@@ -132,6 +132,59 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(self.counts["coverage"], "partial")
         self.assertIn("Partial scan", self.text)
 
+    def test_parse_only_lists_sample_paths_without_reporting_skips(self):
+        (self.package / "a").mkdir()
+        for name in ("a/first.ts", "b.ts", "c.ts", "d.ts"):
+            (self.package / name).write_text("export const bad = ;", encoding="utf-8")
+        self.check(PP_MAX_ANNOTATIONS="0")
+        self.assertEqual(self.counts["coverage"], "partial")
+        self.assertIn("Current scan found 4 files with parse errors", self.text)
+        self.assertNotIn("skipped", self.text.lower())
+        self.assertNotIn("a/first.ts", self.text)
+        self.assertIn("中文 docs/a/first.ts", self.summary)
+        self.assertIn("中文 docs/c.ts", self.summary)
+        self.assertNotIn("中文 docs/d.ts", self.summary)
+        self.assertIn("1 more", self.summary)
+
+    def test_partial_scan_distinguishes_base_and_current(self):
+        path = self.package / "old.ts"
+        path.write_text("export const bad = ;", encoding="utf-8")
+        base = self.commit()
+        path.unlink()
+        (self.package / "new.md").write_bytes(b"\xff")
+        self.check(PP_BASE=base, PP_FAIL_ON="findings")
+        self.assertIn("Base scan found 1 file with parse errors", self.text)
+        self.assertIn("Current scan skipped 1 file", self.text)
+        self.assertNotIn("Current scan found", self.text)
+        self.assertNotIn("Base scan skipped", self.text)
+        self.assertIn("中文 docs/old.ts", self.summary)
+        self.assertIn("中文 docs/new.md", self.summary)
+        self.assertEqual(self.counts["findings"], "0")
+        self.assertEqual(self.counts["existing"], "3")
+
+    def test_coverage_paths_remain_in_summary_code_spans(self):
+        name = "chip ` [42%].ts"
+        (self.package / name).write_text("export const bad = ;", encoding="utf-8")
+        self.check()
+        self.assertNotIn("42%", self.text)
+        self.assertIn("`中文 docs/chip ' [42%].ts`", self.summary)
+        self.assertNotIn(str(self.workspace), self.summary)
+
+    def test_unreadable_paths_cannot_disclose_runner_directories(self):
+        from propparity.action import _coverage_details
+
+        scan = {
+            "parse_errors": [],
+            "skipped_files": [
+                {"path": "/private/folder"},
+                {"path": r"C:\private\folder"},
+                {"path": "../private/folder"},
+            ],
+        }
+        paths = next(iter(_coverage_details(scan, None, Path("src")).values()))
+        self.assertNotIn("private", paths)
+        self.assertEqual(paths.count("(path unavailable)"), 3)
+
     def test_reject_bad_inputs(self):
         for options in (
             {"path": ".."},

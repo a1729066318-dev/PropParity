@@ -1,7 +1,7 @@
 # Reading the evidence
 
 1. Strip recognized locale markers from filenames and directories. Choose English, Chinese, an unmarked page, then other locales as the reference, in that order. Each other variant is paired once. Duplicate normalized locale markers make a group ambiguous. Language labels are path hints.
-2. Read pipe tables and ignore common fenced examples. The first cell is the API name. Compare candidates by shared fields and section title, requiring a mutual best match with a margin.
+2. Read pipe tables and ignore common fenced examples. The first cell is the API name. A leading `**Required**` badge followed by horizontal space and a single bare field name is recognized. Compare candidates by shared fields and section title, requiring a mutual best match with a margin.
 3. Use the TypeScript compiler API to parse local file text. Resolve a limited subset of relative imports, interfaces, intersections, object spreads, `Pick` and `Omit`. Index declarations by file, directory and symbol. Relevant titles and field overlap contribute to the match. Near ties with conflicting evidence are marked ambiguous.
 4. Report positive evidence with one-based line numbers. A one-sided field needs a declaration before it can generate an omission hint. Other sections can explain an apparent omission. When both translations share an unknown spelling, look for a unique similar unused field. Simple callback order is compared only when all three signatures have the same set of distinct named parameters.
 
@@ -34,10 +34,16 @@ has `check_side`, `check_line`, `observed`, `expected` and a `source` path and
 line. A page participating in several language pairs can be counted more than
 once. A zero count means that the check had no comparable cells.
 
-- `default-value` reads a separate default column. Supported literals are
+- `default-value` reads a dedicated default column. Supported literals are
   lowercase booleans and plain decimal numbers, optionally in a single code
   span. For example, `0.50` compares equal to `0.5`. Strings, units, computed
   expressions, implicit defaults and placeholder dashes are skipped.
+  If there is no default column, a single `Type (Default)`, `类型（默认值）`
+  or `型 (初期値)` header can declare a combined column. For example,
+  `boolean (false)` and `number (0.50)` split into a type and a default. A
+  code span around the type or the entire parenthesized suffix is allowed.
+  A space or tab between them is required. Type and value must agree.
+  This rule skips units, complex types, multiple type columns and broken rows.
   Sources include explicit Vue Number and Boolean prop options and named
   React components with an identifiable props type. Destructuring must be
   in the first parameter or the first constant declaration in the function.

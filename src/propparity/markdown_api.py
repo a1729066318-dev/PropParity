@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 
 from propparity.check_docs import _visible, cells, clean
+from propparity.combined_default import split_combined_cell
 from propparity.literal_values import normalize_literal
 
 LOCALE = r"en(?:[-_]?us|[-_]?gb)?|zh(?:[-_]?cn|[-_]?tw|[-_]?hans|[-_]?hant|[-_]?hk)?|cn|ja(?:[-_]?jp)?|ko(?:[-_]?kr)?|fr(?:[-_]?fr)?|es(?:[-_]?es)?|de(?:[-_]?de)?|pt[-_]?br|ru(?:[-_]?ru)?"
@@ -103,6 +104,9 @@ def groups(paths):
 
 
 def field(s):
+    # Only unwrap a bold Required badge followed by a single bare field name.
+    if badge := re.fullmatch(r"\*\*Required\*\*[ \t]+([A-Za-z_$][A-Za-z0-9_$-]*)", s):
+        s = badge[1]
     s = re.sub(r"\s*\\\*\s*$", "", s)
     t = clean(re.sub(r"<[^>]*>", "", s).strip())
     t = re.sub(
@@ -115,6 +119,13 @@ def field(s):
     if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$:-]*", name) or name == "_":
         return None
     return t, camel(name)
+
+
+_COMBINED_HEADER = re.compile(
+    r"(?:Type|类型|型)[ \t\u00a0\u3000]*(`?)"
+    r"(?:\((?:Default|默认值|初期値)\)|（(?:Default|默认值|初期値)）)\1",
+    re.I,
+)
 
 
 def tables(text):
@@ -163,6 +174,12 @@ def tables(text):
             width = len(tags)
             named_field = tags[0] in CELL_FIELDS
             simple_type = sum(v in TYPES for v in tags) == 1
+            combined_default = (
+                not has_default
+                and simple_type
+                and type_col is not None
+                and _COMBINED_HEADER.fullmatch(row[type_col])
+            )
             active = {
                 "title": title,
                 "heading": list(heads.values())[-3:],
@@ -178,14 +195,17 @@ def tables(text):
         if f:
             aligned = named_field and len(row) == width
             cell_type = row[type_col] if aligned and type_col and simple_type else None
+            literal = normalize_literal(row[default_col]) if aligned and default_col else None
+            if combined_default and cell_type:
+                if scalar := split_combined_cell(cell_type):
+                    cell_type, value = scalar
+                    literal = normalize_literal(value)
             active["rows"].append(
                 {
                     "raw": f[0],
                     "key": f[1],
                     "line": i + 1,
-                    "literal": normalize_literal(row[default_col])
-                    if aligned and default_col
-                    else None,
+                    "literal": literal,
                     "type": cell_type,
                     "parameters": named_parameters(cell_type) if cell_type else [],
                 }

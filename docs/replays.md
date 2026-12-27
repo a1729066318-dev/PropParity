@@ -1,5 +1,8 @@
 # What a pull request changes
 
+For a comparison without checking out either revision, see the
+[0.6.0 replay guide](pilot.md). The experiments below used 0.5.0.
+
 A repository can have years of differences across its translations. Blocking
 a contributor on all of them makes it hard to introduce a new check. These
 local replays measure what the [Action](ci.md) would put in scope.

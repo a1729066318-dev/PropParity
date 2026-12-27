@@ -10,7 +10,7 @@
 
 ## 只提示 PR 新引入的问题
 
-将[完整工作流](pull-request.yml)保存为 `.github/workflows/propparity.yml`。使用普通 `pull_request` 事件和默认的合并预览。正式接入建议固定经审核的完整提交 SHA，见[发行说明](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.5.0)。
+将[完整工作流](pull-request.yml)保存为 `.github/workflows/propparity.yml`。使用普通 `pull_request` 事件和默认的合并预览。正式接入建议固定经审核的完整提交 SHA，见[发行说明](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.6.0)。
 
 ```yaml
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -18,7 +18,7 @@
     fetch-depth: 2
     persist-credentials: false
 - id: parity
-  uses: a1729066318-dev/PropParity@v0.5.0
+  uses: a1729066318-dev/PropParity@v0.6.0
   with:
     base-sha: ${{ github.event.pull_request.base.sha }}
     fail-on: never
@@ -36,6 +36,12 @@
 
 两次扫描使用同一版本的检查器。仅改源码也可能触发提示。比较时忽略行号变化，按页面、需核对的一侧、声明、源文件、类别、字段与观测值配对。重复出现时逐个抵消。重命名文件或首次匹配到原有表格也可能产生新增提示。
 
+同一页面的多张表关联到同一个声明时，优先使用两个版本中都唯一且不变的双语标题组合。若无法区分，再核对其余已关联字段。去掉待复查字段后，两边的字段集合须完全相同、各自唯一，且至少含两个字段。证据不足时仍按相同提示的次数配对，可能漏掉一处修好、另一处新出现相同问题的情况。
+
+## 在本地核对同一个 PR
+
+在源码包中运行 `python -I -B -S scripts/check.py`，或通过 wheel 安装 `propparity`。默认扫描当前文件，指定 `--base-sha` 后仅输出新提示并据此决定退出码。还可以用 `--head-sha` 指定第二个本地提交。详见[固定提交对照、退出码和覆盖说明](pilot.zh-CN.md)。
+
 ## 如何读结果
 
 - `findings` 和 `conflicts` 分别统计复查提示与其中的冲突。有基线时只统计新增项。
@@ -43,5 +49,7 @@
 - `linked-tables` 与 `matched-fields` 分别统计本次关联的表格对数和字段数。关联表格减少时额外警告。
 - `coverage` 为 `uncovered` 时没有表格关联到源码，严格模式会失败。`partial` 表示至少关联一对表格，但本次或基线存在跳过文件或解析失败。`linked` 表示存在关联且未记录上述问题，仍需查看未匹配表格数量。
 - 摘要最多列出 20 条提示。一个共同拼写问题可能标注两份文档。GitHub 也可能限制实际展示数量。
+
+覆盖不完整时，警告会分别列出当前版本和基线中解析失败、跳过的文件数。任务摘要为每个版本的每类问题最多列出三个路径示例，警告本身不包含路径。
 
 无效配置、路径不存在、基线缺失和运行错误会使任务失败。使用其他运行环境时需要 Python 3.10 以上、Node.js 22.13 以上和 Git。独立命令行工具无覆盖时仍返回 2。详见[安全说明](../SECURITY.md)。

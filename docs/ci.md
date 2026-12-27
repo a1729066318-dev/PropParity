@@ -20,7 +20,7 @@ reports existing findings. It creates no comments, commits or artifacts.
 Copy [pull-request.yml](pull-request.yml) to `.github/workflows/propparity.yml`.
 Give the job `contents: read` and use a regular `pull_request` event. For a
 production workflow, pin both actions to reviewed full commit SHAs. The
-[release notes](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.5.0)
+[release notes](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.6.0)
 include a pinned example.
 
 ```yaml
@@ -29,7 +29,7 @@ include a pinned example.
     fetch-depth: 2
     persist-credentials: false
 - id: parity
-  uses: a1729066318-dev/PropParity@v0.5.0
+  uses: a1729066318-dev/PropParity@v0.6.0
   with:
     base-sha: ${{ github.event.pull_request.base.sha }}
     fail-on: never
@@ -69,6 +69,10 @@ two files.
 | `matched-fields` | Matched fields summed across the current table pairs |
 | `coverage` | `uncovered` if nothing links, `partial` if either scan skipped files or had parse errors, otherwise `linked` |
 
+If coverage is partial, the warning counts files with parse errors and skipped
+files separately for the current and base scans. The job summary shows up to
+three paths per category and revision. File paths are kept out of this warning.
+
 `linked` does not imply complete coverage. Inspect linked versus paired tables.
 An unmatched or deleted table can also make a finding disappear. Treat
 `dropped` as a review aid. Fewer linked tables trigger a separate warning.
@@ -82,13 +86,22 @@ source path, category, field and observed or expected values. Line movements
 are ignored. Duplicate occurrences are counted separately. Renames can surface
 old hints as new. A previously unlinked table can also produce new hints.
 
+For multiple tables linked to the same declaration on a page, a unique pair
+of section titles shared by both revisions takes precedence. If titles cannot
+distinguish them, the scanner looks for an identical, unique set of at least
+two other linked fields. Fields under review are excluded. When neither
+test works, equal occurrences are matched by count. A repair can still mask
+a regression in another indistinguishable table.
+
 ## Other CI systems
 
-Install the [released wheel](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.5.0)
-with `python -m pip install --no-index ./propparity-0.5.0-py3-none-any.whl`.
-Then run `propparity . --json` or `propparity . --github`. The standalone CLI
-reports the full scan and returns 2 for no coverage. See the
-[CLI flags](../README.md#use-it-on-your-project).
+Install the [released wheel](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.6.0)
+with `python -m pip install --no-index ./propparity-0.6.0-py3-none-any.whl`.
+By default `propparity . --json` and `propparity . --github` report all current
+findings. Add `--base-sha` to restrict both the output and the failure policy
+to new findings, or add `--head-sha` as well to read two local commits. The
+CLI returns 2 if no current tables link to source. See the
+[local comparison guide](pilot.md) for exit codes and coverage checks.
 
 [Development workflow](github-actions.yml) is an inactive example for testing
 PropParity itself. For fork PRs, keep secrets out of the scan job and follow

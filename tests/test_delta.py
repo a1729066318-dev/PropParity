@@ -38,7 +38,46 @@ def field(**changes):
     return result
 
 
+def sections(*entries):
+    result = report()
+    page = result["pages"][0]
+    template = page["tables"][0]
+    page["tables"] = [
+        dict(template, headings=[title, title], findings=[field(check_line=line)] if line else [])
+        for title, line in entries
+    ]
+    return result
+
+
 class DeltaTests(unittest.TestCase):
+    def test_repair_cannot_hide_a_regression_in_another_section(self):
+        base = sections(("Props", 5), ("Options", None))
+        now = sections(("Props", None), ("Options", 17))
+        new, old, gone = partition(now, base)
+        self.assertEqual([row[2]["check_line"] for row in new], [17])
+        self.assertEqual(old, [])
+        self.assertEqual([row[2]["check_line"] for row in gone], [5])
+
+    def test_annotate_the_new_section_even_when_it_comes_first(self):
+        base = sections(("Options", 17))
+        now = sections(("Props", 5), ("Options", 21))
+        new, old, gone = partition(now, base)
+        self.assertEqual([row[2]["check_line"] for row in new], [5])
+        self.assertEqual([row[2]["check_line"] for row in old], [21])
+        self.assertEqual(gone, [])
+        self.assertEqual([row[2]["check_line"] for row in partition(base, now)[2]], [5])
+
+    def test_reordered_renamed_and_repeated_headings(self):
+        for before, after in (
+            ([("Props", 5), ("Options", None)], [("Options", None), ("Props", 30)]),
+            ([("Props", 5), ("Options", None)], [("API", 6), ("Options", None)]),
+            ([("Props", 5), ("Props", None)], [("Props", None), ("Props", 9)]),
+            ([("Props", 5), ("Props", None)], [("API", 5), ("Props", None)]),
+        ):
+            with self.subTest(before=before, after=after):
+                result = partition(sections(*after), sections(*before))
+                self.assertEqual(list(map(len, result)), [0, 1, 0])
+
     def test_shifts_and_reordered_pages(self):
         current = report(field(check_line=101, check_side=0, source=["chip.ts", 78]))
         current["pages"][0]["paths"].reverse()

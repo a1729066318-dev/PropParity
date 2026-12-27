@@ -1,5 +1,13 @@
 # Validation notes
 
+## 0.6.0 local comparisons
+
+The [replay guide](pilot.md) covers the sampling criteria, a two-parent merge
+and a merged repair. [Snapshot results](snapshots.csv) and [paired commit
+results](comparisons.csv) record the exact revisions, counts and limitations
+of these local tests. They measure scanner behavior. No installation or
+endorsement by the projects is implied.
+
 ## 0.4.0 cell checks
 
 In ten additional snapshots, PropParity linked 751 table pairs and 7,205 fields.

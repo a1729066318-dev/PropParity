@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — 2026-12-27
+
+- Compare a working tree or two local Git commits with `--base-sha` and optional `--head-sha`. Run `scripts/check.py` from the source archive without installing the package.
+- Match repeated findings by stable section evidence. This keeps a repair in one table from hiding the same regression in another distinguishable table.
+- Read simple boolean and decimal defaults in combined type columns. Recognize bare API names after a bold `Required` badge.
+- Separate parse failures and skipped files in Action summaries. Show a bounded sample of paths for each revision.
+- Bound raw Git responses in comparison mode and avoid large synchronous input writes to Git on Windows.
+- Publish [replay instructions](docs/pilot.md) and machine-readable results for fixed revisions.
+
 ## 0.5.0 — 2026-12-26
 
 - Add a read-only composite GitHub Action with file annotations, job summaries and seven outputs.

@@ -4,14 +4,15 @@ import os
 import re
 import subprocess
 import sys
+from heapq import nsmallest
 from itertools import islice
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import quote
 
 from propparity.cli import CONFLICTS, annotations, describe, escape, findings, locations
 from propparity.crosscheck import scan
 from propparity.delta import partition
-from propparity.git_base import scan_base
+from propparity.git_base import scan_commit
 
 
 def _options():
@@ -52,7 +53,38 @@ def _location(prefix, path, line):
     return label
 
 
-def _summary(counts, stats, base, rows, prefix, policy):
+def _coverage_details(report, baseline, prefix):
+    """Keep paths out of workflow commands and sample only repository-relative names."""
+    details = {}
+    for revision, scan_data in (("Current", report), ("Base", baseline)):
+        if scan_data is None:
+            continue
+        for key in ("parse_errors", "skipped_files"):
+            entries = scan_data[key]
+            if not entries:
+                continue
+            quantity = f"{len(entries)} file{'s' if len(entries) != 1 else ''}"
+            if key == "parse_errors":
+                title = f"{revision} scan found {quantity} with parse errors"
+            else:
+                title = f"{revision} scan skipped {quantity}"
+            examples = []
+            # File-system and Git walks may visit the same paths in different orders.
+            paths = entries if key == "parse_errors" else (e["path"] for e in entries)
+            for path in nsmallest(3, paths):
+                # An os.walk error can carry an absolute path on the runner.
+                parts = PureWindowsPath(path)
+                if parts.anchor or ".." in parts.parts:
+                    examples.append("(path unavailable)")
+                else:
+                    examples.append(_cell((prefix / path).as_posix()))
+            if len(entries) > 3:
+                examples.append(f"{len(entries) - 3} more")
+            details[title] = ", ".join(examples)
+    return details
+
+
+def _summary(counts, stats, base, rows, prefix, policy, details):
     label = "New findings" if base is not None else "Findings"
     lines = [
         "## PropParity",
@@ -77,6 +109,9 @@ def _summary(counts, stats, base, rows, prefix, policy):
                 "reported. A deleted or unmatched table can also remove a finding.",
             ]
         )
+    if details:
+        lines.extend(["", "**Coverage details**", ""])
+        lines.extend(f"- {title} · {paths}" for title, paths in details.items())
     if not stats["linked_tables"]:
         lines.extend(["", "**No source-linked tables. Check the scan path and table format.**"])
     if rows:
@@ -102,7 +137,7 @@ def _append(variable, text):
 def run():
     root, prefix, policy, limit = _options()
     sha = os.environ.get("PP_BASE", "")
-    baseline = scan_base(root, sha) if sha else None
+    baseline = scan_commit(root, sha) if sha else None
     report = scan(root)
     stats = report["summary"]
     base = baseline["summary"] if baseline else None
@@ -113,13 +148,14 @@ def run():
     # Surface conflicts before advisory hints when annotations are capped.
     rows.sort(key=lambda row: row[2]["kind"] not in CONFLICTS)
     conflicts = sum(row[2]["kind"] in CONFLICTS for row in rows)
+    details = _coverage_details(report, baseline, prefix)
     coverage = "linked"
     if not stats["linked_tables"]:
         coverage = "uncovered"
         print("::warning title=PropParity::No source-linked tables. Check path and table format.")
-    elif any(s and (s["parse_errors"] or s["skipped_files"]) for s in (stats, base)):
+    elif details:
         coverage = "partial"
-        print("::warning title=PropParity::Partial scan. See the summary for skipped files.")
+        print("::warning title=PropParity::Partial scan. " + ". ".join(details) + ".")
     if base and base["linked_tables"] > stats["linked_tables"]:
         print("::warning title=PropParity::Fewer tables linked than in the base. Check coverage.")
     counts = {
@@ -132,7 +168,7 @@ def run():
         "coverage": coverage,
     }
     _append("GITHUB_OUTPUT", "".join(f"{k}={v}\n" for k, v in counts.items()))
-    _append("GITHUB_STEP_SUMMARY", _summary(counts, stats, base, rows, prefix, policy))
+    _append("GITHUB_STEP_SUMMARY", _summary(counts, stats, base, rows, prefix, policy, details))
     for line in islice(annotations(rows, prefix), limit):
         print(line)
     print("PropParity " + " ".join(f"{k}={v}" for k, v in counts.items()))

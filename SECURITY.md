@@ -18,3 +18,9 @@ steps in the scan job. Use the upstream Action from a trusted revision when
 scanning forks. A local `uses: ./` loads the checkout's own code. The Action
 reads the working tree and optionally Git blobs at a full local commit SHA.
 It sends annotations and a summary to the job log. It does not post comments.
+
+Git comparisons read regular blobs in bounded batches. On Windows, a request
+over 4 KiB uses a temporary file of object IDs as Git's standard input. It
+closes after the command and contains no file contents or path names. Use a
+trusted, writable system temporary directory. Total memory still depends on
+the size of the selected source tree and the number of declarations.

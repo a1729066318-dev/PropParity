@@ -8,23 +8,10 @@ from pathlib import Path
 
 from propparity import __version__
 from propparity.crosscheck import scan
+from propparity.delta import findings, locations, new_findings
+from propparity.git_base import scan_commit
 
 CONFLICTS = frozenset({"different-name", "repeated-name", "callback-order"})
-
-
-def findings(report):
-    for page in report["pages"]:
-        for table in page["tables"]:
-            for finding in table["findings"]:
-                yield page, table, finding
-
-
-def locations(page, table, item):
-    """Return stable file/line positions, including both sides of a shared typo."""
-    if item["kind"] == "shared-spelling-hint":
-        return list(zip(page["paths"], item["lines"]))
-    side = item["check_side"]
-    return [(page["paths"][side], item.get("check_line", table["doc_lines"][side]))]
 
 
 def describe(item):
@@ -127,6 +114,27 @@ def show(report, verbose=False):
         )
 
 
+def show_comparison(report, github=False):
+    comparison = report["comparison"]
+    base = comparison["base_summary"]
+    if comparison["head_sha"] is not None:
+        print("Scanned commit:", comparison["head_sha"])
+    print(
+        f"Compared with {comparison['base_sha']}: {comparison['new']} new, "
+        f"{comparison['existing']} existing, {comparison['dropped']} no longer reported."
+    )
+    warning = "::warning title=PropParity::" if github else "Warning: "
+    if not base["linked_tables"]:
+        print(warning + "No source-linked tables in the base. All current hints count as new.")
+    if base["parse_errors"] or base["skipped_files"]:
+        print(
+            warning + f"Partial base scan. Parse failures {base['parse_errors']}, "
+            f"skipped files {base['skipped_files']}."
+        )
+    if base["linked_tables"] > report["summary"]["linked_tables"]:
+        print(warning + "Fewer tables linked than in the base. Check coverage.")
+
+
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -140,6 +148,16 @@ def main(argv=None):
         "root",
         type=Path,
         help="path to a local repository containing documentation and source files",
+    )
+    cli.add_argument(
+        "--base-sha",
+        metavar="SHA",
+        help="only report hints new since a local 40-character Git commit (includes local edits)",
+    )
+    cli.add_argument(
+        "--head-sha",
+        metavar="SHA",
+        help="read a second local 40-character commit instead of working files (requires --base-sha)",
     )
     fmt = cli.add_mutually_exclusive_group()
     fmt.add_argument(
@@ -163,8 +181,16 @@ def main(argv=None):
         help="exit 1 for different names, repeated names or callback order only",
     )
     args = cli.parse_args(argv)
+    if args.head_sha is not None and args.base_sha is None:
+        cli.error("--head-sha requires --base-sha")
     try:
-        result = scan(args.root)
+        base = scan_commit(args.root, args.base_sha) if args.base_sha is not None else None
+        if args.head_sha is None:
+            result = scan(args.root)
+        else:
+            result = scan_commit(args.root, args.head_sha, side="head")
+        if base is not None:
+            result = new_findings(result, base, args.base_sha, args.head_sha)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         cli.error(escape(exc) if args.github else str(exc))
     if args.json:
@@ -173,6 +199,8 @@ def main(argv=None):
         show_github(result, args.root)
     else:
         show(result, args.verbose)
+    if not args.json and "comparison" in result:
+        show_comparison(result, args.github)
     s = result["summary"]
     if not s["linked_tables"]:
         return 2

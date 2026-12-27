@@ -1,8 +1,19 @@
 # PropParity
 
-[English](README.md) · [下载 v0.5.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.5.0) · [匹配规则](docs/matching.md) · [持续集成](docs/ci.zh-CN.md) · [验证记录](docs/validation.md)
+[English](README.md) · [下载 v0.6.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.6.0) · [匹配规则](docs/matching.md) · [持续集成](docs/ci.zh-CN.md) · [验证记录](docs/validation.md)
 
 把多语言组件文档中的 API 参数表与本地源码交叉核对。即使中英文表里写着相同的错字，也能从类型声明找到线索。所有结果附带文件名和行号，工具不会修改目标项目。
+
+## 免安装试跑
+
+解压[源码包](https://github.com/a1729066318-dev/PropParity/releases/download/v0.6.0/PropParity-0.6.0-source.zip)。使用 Python 3.10+、Node.js 22.13+ 和 Git，在解压目录执行。第一行检查自带示例，第二行比较相邻目录中自己的项目和它最近一次提交，包含尚未提交的修改。
+
+```sh
+python -I -B -S scripts/check.py examples
+python -I -B -S scripts/check.py ../my-library --base-sha "$(git -C ../my-library rev-parse HEAD)"
+```
+
+指定 `--head-sha` 可以比较两个已有提交，无须切换分支。可先[复现真实 PR](docs/pilot.zh-CN.md)，或查看 [24 个固定版本的扫描数据](docs/snapshots.csv)。零条新增提示也可能是尚未关联到源码，请同时看关联表数。
 
 ## 在 GitHub 的 PR 中只看新增问题
 
@@ -14,7 +25,7 @@
   with:
     fetch-depth: 2
     persist-credentials: false
-- uses: a1729066318-dev/PropParity@v0.5.0
+- uses: a1729066318-dev/PropParity@v0.6.0
   with:
     base-sha: ${{ github.event.pull_request.base.sha }}
 ```
@@ -46,7 +57,7 @@ propparity examples
 也可以将预构建的 wheel 放在当前目录后离线安装。
 
 ```sh
-python -m pip install --no-index ./propparity-0.5.0-py3-none-any.whl
+python -m pip install --no-index ./propparity-0.6.0-py3-none-any.whl
 python -m propparity --version
 ```
 
