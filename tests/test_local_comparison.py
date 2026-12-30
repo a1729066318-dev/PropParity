@@ -110,6 +110,24 @@ class LocalComparison(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD"), fixed)
         self.assertEqual(self.zh.read_text(encoding="utf8"), "unrelated edit")
 
+    def test_lost_scope_is_distinct_from_a_fix(self):
+        base = self.commit()
+        self.zh.unlink()
+        changed = self.commit()
+        result = self.run_cli("--json", "--base-sha", base)
+        comp = json.loads(result.stdout)["comparison"]
+        self.assertEqual((comp["dropped"], comp["no_longer_linked"]), (2, 2))
+        self.assertEqual(comp["newly_linked"], 0)
+        reverse = self.run_cli("--json", "--base-sha", changed, "--head-sha", base)
+        reverse_comp = json.loads(reverse.stdout)["comparison"]
+        self.assertEqual((reverse_comp["new"], reverse_comp["newly_linked"]), (2, 2))
+        self.assertEqual(reverse_comp["no_longer_linked"], 0)
+        self.assertIn("2 dropped findings", self.run_cli("--base-sha", base).stdout)
+        self.assertIn(
+            "may predate",
+            self.run_cli("--github", "--base-sha", changed, "--head-sha", base).stdout,
+        )
+
     def test_bad_revision_is_an_error(self):
         base = self.commit()
         for args, expected in (

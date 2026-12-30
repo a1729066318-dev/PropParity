@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.0 — 2026-12-30
+
+- Show the previous and current locations when one field changes finding
+  kind in a matched section. The Action summary previews up to three
+  changes. Use `--verbose` to see all of them.
+- Group duplicate checks in the Windows reader and point to the specific
+  page for default, type and callback differences.
+- Check literal Vue `<script setup>` defaults for supported local types.
+  [Try a three-language example](docs/vue.md) without installing the package.
+- Show identical default, type and callback evidence once across locales.
+  JSON and the seven Action outputs keep counting individual paired findings.
+- Improve matching of nested component sections. Keep suspected deprecated
+  targets and recognized API role differences in `unverified` for review.
+- Warn about missing sparse checkout inputs in the Action, including nested
+  checkouts. In strict mode these omissions now cause exit 2. The default
+  advisory policy still reports them without failing the step.
+- Explain when a new or dropped finding has no comparable page pair and
+  declaration in the other revision. Include up to three affected base page
+  pairs in the Action summary.
+- Add `newly_linked` and `no_longer_linked` to CLI JSON comparisons.
+  The CLI exit policies are unchanged.
+- Add [two local replays](docs/coverage.md) and an advisory workflow example.
+
 ## 0.6.0 — 2026-12-27
 
 - Compare a working tree or two local Git commits with `--base-sha` and optional `--head-sha`. Run `scripts/check.py` from the source archive without installing the package.

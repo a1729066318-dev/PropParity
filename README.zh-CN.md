@@ -1,19 +1,23 @@
 # PropParity
 
-[English](README.md) · [下载 v0.6.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.6.0) · [匹配规则](docs/matching.md) · [持续集成](docs/ci.zh-CN.md) · [验证记录](docs/validation.md)
+[English](README.md) · [下载 v0.7.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.7.0) · [匹配规则](docs/matching.md) · [持续集成](docs/ci.zh-CN.md) · [验证记录](docs/validation.md)
 
 把多语言组件文档中的 API 参数表与本地源码交叉核对。即使中英文表里写着相同的错字，也能从类型声明找到线索。所有结果附带文件名和行号，工具不会修改目标项目。
 
 ## 免安装试跑
 
-解压[源码包](https://github.com/a1729066318-dev/PropParity/releases/download/v0.6.0/PropParity-0.6.0-source.zip)。使用 Python 3.10+、Node.js 22.13+ 和 Git，在解压目录执行。第一行检查自带示例，第二行比较相邻目录中自己的项目和它最近一次提交，包含尚未提交的修改。
+解压[源码包](https://github.com/a1729066318-dev/PropParity/releases/download/v0.7.0/PropParity-0.7.0-source.zip)。使用 Python 3.10+、Node.js 22.13+ 和 Git，在解压目录执行。第一行检查自带示例，第二行比较相邻目录中自己的项目和它最近一次提交，包含尚未提交的修改。
 
 ```sh
 python -I -B -S scripts/check.py examples
 python -I -B -S scripts/check.py ../my-library --base-sha "$(git -C ../my-library rev-parse HEAD)"
 ```
 
-指定 `--head-sha` 可以比较两个已有提交，无须切换分支。可先[复现真实 PR](docs/pilot.zh-CN.md)，或查看 [24 个固定版本的扫描数据](docs/snapshots.csv)。零条新增提示也可能是尚未关联到源码，请同时看关联表数。
+[三语言 Vue 示例](docs/vue.zh-CN.md)中，三份文档都说每页 20 条，源码实际声明为 50。运行一行离线命令就能看到三处文档行号和声明位置。
+
+指定 `--head-sha` 可以比较两个已有提交，无须切换分支。可先[复现真实 PR](docs/pilot.zh-CN.md)，或查看 [24 个固定版本的对比数据](docs/vue.zh-CN.md#两个版本在同一批项目上的表现)。零条新增提示也可能是尚未关联到源码，请同时看关联表数。
+
+补上翻译后，原有问题可能第一次被发现。移动页面后，原有提示也可能消失。可以[用真实提交复核覆盖变化](docs/coverage.zh-CN.md)。
 
 ## 在 GitHub 的 PR 中只看新增问题
 
@@ -25,7 +29,7 @@ python -I -B -S scripts/check.py ../my-library --base-sha "$(git -C ../my-librar
   with:
     fetch-depth: 2
     persist-credentials: false
-- uses: a1729066318-dev/PropParity@v0.6.0
+- uses: a1729066318-dev/PropParity@v0.7.0
   with:
     base-sha: ${{ github.event.pull_request.base.sha }}
 ```
@@ -57,7 +61,7 @@ propparity examples
 也可以将预构建的 wheel 放在当前目录后离线安装。
 
 ```sh
-python -m pip install --no-index ./propparity-0.6.0-py3-none-any.whl
+python -m pip install --no-index ./propparity-0.7.0-py3-none-any.whl
 python -m propparity --version
 ```
 

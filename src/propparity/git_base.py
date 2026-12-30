@@ -30,11 +30,41 @@ def _git(root, *args, side, data=None):
             env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1"},
         )
     if result.returncode:
+        if side == "index":
+            raise ValueError(
+                "Cannot inspect the checkout index. Check the scan path and Git setup."
+            )
         raise ValueError(
             f"Cannot read the local {side} commit. Check {side}-sha and checkout fetch-depth "
             "(use 2 for the default PR merge checkout or 0 for full history)."
         )
     return result.stdout
+
+
+def missing_checkout_inputs(root):
+    """Report absent scan inputs marked skip-worktree, relative to the scan root."""
+    data = _git(
+        root,
+        "--no-optional-locks",
+        "-c",
+        "core.fsmonitor=false",
+        "ls-files",
+        "-t",
+        "-z",
+        "--",
+        ".",
+        side="index",
+    )
+    for entry in data.split(b"\0"):
+        if not entry.startswith(b"S "):
+            continue
+        path = entry[2:].decode("utf-8", errors="replace")
+        parts = path.split("/")
+        if not include_file(parts[-1]) or not all(map(include_directory, parts[:-1])):
+            continue
+        # A manually marked path may still be present. The disk scan covers it.
+        if not os.path.lexists(root / path):
+            yield path
 
 
 def _batches(blobs, max_bytes=8 * 1024 * 1024):

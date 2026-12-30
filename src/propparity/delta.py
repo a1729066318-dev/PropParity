@@ -26,6 +26,30 @@ def _scope(page, table):
     return declaration["file"], declaration["name"], tuple(sorted(page["paths"]))
 
 
+def unlinked(rows, other):
+    """Yield occurrences whose page pair and declaration have no link in the other scan."""
+    if not rows:
+        return
+    # Count a clean table as a link. Retaining a link doesn't imply a section was fixed.
+    links = {
+        _scope(page, table)
+        for page in other["pages"]
+        for table in page["tables"]
+        if table["declaration"]
+    }
+    for row in rows:
+        if _scope(row[0], row[1]) not in links:
+            yield row
+
+
+def scope_changes(current, baseline, new, dropped):
+    """Count hints, including repeats, without changing matching or exit policy."""
+    return {
+        "newly_linked": sum(1 for _ in unlinked(new, baseline)),
+        "no_longer_linked": sum(1 for _ in unlinked(dropped, current)),
+    }
+
+
 def _unique_sections(report, excluded):
     # Include clean tables too. A repair there can coincide with a regression elsewhere.
     sections = {}
@@ -85,7 +109,29 @@ def _identity(page, table, item, stable):
     )
 
 
-def partition(current, baseline):
+def _single_checks(report, stable):
+    """Index single-page findings in unambiguous sections, including existing hints."""
+    entries = {}
+    for page, table, item in findings(report):
+        section = stable.get(id(table))
+        positions = locations(page, table, item)
+        if section is None or len(positions) != 1:
+            continue
+        # Section keys already include both pages and the declaration file and name.
+        key = (section, positions[0][0], item["field"], item["source"][0])
+        entries[key] = None if key in entries else (page, table, item)
+    return entries
+
+
+def _changed_kinds(current, baseline, stable):
+    before = _single_checks(baseline, stable)
+    for key, after in _single_checks(current, stable).items():
+        prior = before.get(key)
+        if prior and after and prior[2]["kind"] != after[2]["kind"]:
+            yield prior, after
+
+
+def partition(current, baseline, *, kind_changes=None):
     """Return new, existing and dropped occurrences, in scan order on each side."""
     stable = _stable_sections(current, baseline)
     old = [(_identity(*row, stable), row) for row in findings(baseline)]
@@ -103,12 +149,15 @@ def partition(current, baseline):
         if available[key]:
             dropped.append(row)
             available[key] -= 1
+    if kind_changes is not None and new and dropped:
+        # Context for readers only. The two findings still have distinct identities.
+        kind_changes.extend(_changed_kinds(current, baseline, stable))
     return new, existing, dropped[::-1]
 
 
-def new_findings(current, baseline, sha, head_sha):
+def new_findings(current, baseline, sha, head_sha, *, kind_changes=None):
     """Keep the current coverage and filter findings in this fresh scan in place."""
-    new, existing, dropped = partition(current, baseline)
+    new, existing, dropped = partition(current, baseline, kind_changes=kind_changes)
     keep = {id(item) for _, _, item in new}
     for page in current["pages"]:
         for table in page["tables"]:
@@ -124,6 +173,7 @@ def new_findings(current, baseline, sha, head_sha):
         "new": len(new),
         "existing": len(existing),
         "dropped": len(dropped),
+        **scope_changes(current, baseline, new, dropped),
         "base_summary": baseline["summary"],
     }
     return current

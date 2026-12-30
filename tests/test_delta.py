@@ -3,7 +3,7 @@
 import copy
 import unittest
 
-from propparity.delta import partition
+from propparity.delta import partition, scope_changes
 
 
 def report(*items):
@@ -50,6 +50,19 @@ def sections(*entries):
 
 
 class DeltaTests(unittest.TestCase):
+    def test_missing_scope_counts_occurrences_and_includes_clean_links(self):
+        old = report(field(), field())
+        now = report()
+        page = now["pages"][0]
+        page["paths"].reverse()
+        table = page["tables"][0]
+        table["declaration"]["line"] += 1
+        self.assertEqual(scope_changes(now, old, [], partition(now, old)[2])["no_longer_linked"], 0)
+        table["declaration"]["file"] = "other.ts"
+        gone = partition(now, old)[2]
+        self.assertEqual(scope_changes(now, old, [], iter(gone))["no_longer_linked"], 2)
+        self.assertEqual(scope_changes(old, now, iter(gone), [])["newly_linked"], 2)
+
     def test_repair_cannot_hide_a_regression_in_another_section(self):
         base = sections(("Props", 5), ("Options", None))
         now = sections(("Props", None), ("Options", 17))

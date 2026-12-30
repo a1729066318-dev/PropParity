@@ -1,5 +1,42 @@
 # Validation notes
 
+## 0.7.0 checks
+
+[Try the Vue example](vue.md) or [阅读中文复验说明](vue.zh-CN.md).
+The [snapshot comparison](snapshots-0.7.csv) uses the same 24 fixed revisions
+as the previous release. Each row gives raw counts for both versions.
+The snapshots informed development. Counts describe coverage on these inputs
+and cannot establish a false positive rate. A check with no comparable
+cells has a count of zero. Inspect the recorded skips and parse errors.
+
+| Across 24 repositories | 0.6.0 | 0.7.0 |
+| --- | ---: | ---: |
+| Table pairs linked to source out of 4,104 | 2,441 | 2,451 |
+| Fields matched | 23,439 | 23,495 |
+| Literal default checks | 601 | 826 |
+| Type checks | 8,998 | 9,068 |
+| Findings in paired tables | 101 | 99 |
+| Parse errors | 4 | 4 |
+
+The [22 changed findings](changes-0.7.csv) include direct links to each
+document and declaration. All 225 additional default checks came from NutUI.
+Five fields differed in two languages each. These ten notices establish
+declaration differences. An unused prop, a service wrapper or a different
+platform can change what they mean at runtime.
+
+Of the twelve former suggestions, nine pointed to deprecated names and
+two involved separate API roles. Both groups remain available in
+`unverified`. A FormItem section in antdv-next now links to its own
+declaration, where `required` exists. The two fewer findings overall
+do not measure the number of user-visible bugs fixed.
+
+### Interpreting coverage changes
+
+[Two historical edits](coverage.md) illustrate how newly comparable tables
+affect a diff. The [four rows](coverage.csv) include both directions for
+each edit. These are local checks of selected public revisions. They do not
+measure adoption or give a repository-wide accuracy estimate.
+
 ## 0.6.0 local comparisons
 
 The [replay guide](pilot.md) covers the sampling criteria, a two-parent merge

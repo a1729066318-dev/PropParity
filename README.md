@@ -2,7 +2,7 @@
 
 **Check localized API reference tables against the source that implements them.**
 
-[简体中文](README.zh-CN.md) · [Download v0.6.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.6.0) · [How matching works](docs/matching.md) · [CI guide](docs/ci.md) · [Contributing](CONTRIBUTING.md)
+[简体中文](README.zh-CN.md) · [Download v0.7.0](https://github.com/a1729066318-dev/PropParity/releases/tag/v0.7.0) · [How matching works](docs/matching.md) · [CI guide](docs/ci.md) · [Contributing](CONTRIBUTING.md)
 
 Two translations can agree on the same misspelling. PropParity pairs Markdown
 and MDX pages, matches their parameter tables to local TypeScript, JavaScript
@@ -11,7 +11,7 @@ the entire repository.
 
 ## Try a local comparison
 
-Unpack the [source ZIP](https://github.com/a1729066318-dev/PropParity/releases/download/v0.6.0/PropParity-0.6.0-source.zip).
+Unpack the [source ZIP](https://github.com/a1729066318-dev/PropParity/releases/download/v0.7.0/PropParity-0.7.0-source.zip).
 With Python 3.10+, Node.js 22.13+ and Git on your PATH, run these commands
 from the unpacked directory. The first scans the bundled examples. The second
 shows new hints in your local checkout, including uncommitted edits.
@@ -21,10 +21,18 @@ python -I -B -S scripts/check.py examples
 python -I -B -S scripts/check.py ../my-library --base-sha "$(git -C ../my-library rev-parse HEAD)"
 ```
 
+Try the [three-language Vue example](docs/vue.md). All three pages say
+20 items per page. The source supplies 50. One offline command shows
+the exact rows and the declaration.
+
 To replay a merged PR, add `--head-sha` and use two full commit IDs.
 [Replay a repair and a missing English property](docs/pilot.md) or see
-[results from 24 snapshots](docs/snapshots.csv). A missing source link limits
+[the 24-snapshot comparison](docs/validation.md). A missing source link limits
 coverage. Check the linked table count before interpreting a zero.
+
+A new hint can come from adding a translation. A hint can disappear when
+a page moves. [Try a historical comparison](docs/coverage.md) before
+enabling a merge check.
 
 ## Catch new issues on pull requests
 
@@ -37,7 +45,7 @@ API key or comment permission is needed.
   with:
     fetch-depth: 2
     persist-credentials: false
-- uses: a1729066318-dev/PropParity@v0.6.0
+- uses: a1729066318-dev/PropParity@v0.7.0
   with:
     base-sha: ${{ github.event.pull_request.base.sha }}
 ```
@@ -58,7 +66,7 @@ and the released CLI.
 
 ## Cell-level checks
 
-PropParity now checks literal defaults and type shapes. If both
+PropParity checks literal defaults and type shapes. If both
 translations show `40` but a Vue width prop declares `default: 36`, each
 affected row gets a `default-value` notice with the source line. If a table
 says `Message` and the TypeScript prop is `Message[]`, `type-shape` flags
@@ -76,7 +84,7 @@ python -m pip install .
 propparity examples
 ```
 
-For a prebuilt wheel, use `python -m pip install --no-index ./propparity-0.6.0-py3-none-any.whl`
+For a prebuilt wheel, use `python -m pip install --no-index ./propparity-0.7.0-py3-none-any.whl`
 in the directory containing the file. Building from source requires Hatchling.
 Scanning is offline and has no pip runtime dependencies. The bundled TypeScript
 parser reads text over standard input. It does not load the target project's

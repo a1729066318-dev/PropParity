@@ -77,6 +77,24 @@ def title_hint(t):
     return s if len(s) > 1 else ""
 
 
+def nested_component(table, component):
+    """A generic props table can belong to a named WidgetChild or Widget.Child section."""
+    trail = table.get("heading", ())
+    if (
+        not component
+        or len(trail) < 2
+        or not re.fullmatch(
+            r"props?|properties|attributes?|options?|api|属性|参数|配置项", table["title"], re.I
+        )
+    ):
+        return ""
+    name = trail[-2]
+    n = len(component)
+    if name[:n].lower() == component and re.fullmatch(r"\.?[A-Z][A-Za-z0-9]*", name[n:]):
+        return slug(name)
+    return ""
+
+
 def public_key(k, values, kind):
     if (
         k in values
@@ -134,33 +152,59 @@ class Index:
     def resolve(self, b, trail=()):
         k = b["ref"]
         if k in trail or len(trail) > 9:
-            return {}, True
+            return {}, True, frozenset()
         if k in self.cache:
             return self.cache[k]
         values = {}
+        retired = {}
         partial = bool(b["skip"])
+        marked = set(b.get("deprecated", ()))
+        ordered = b.get("ordered", False)
+        seen = set()
+        cursor = 0
+
+        def direct(end):
+            nonlocal cursor
+            # Runtime objects use the last assignment. Overloaded signatures
+            # are retired only when every signature is tagged.
+            for i in range(cursor, end):
+                name, line = b["members"][i]
+                values[name] = [b["path"], line]
+                prior = not ordered and name in seen
+                retired[name] = i in marked and (not prior or retired[name])
+                seen.add(name)
+            cursor = end
+
         for item in b["refs"]:
-            source = self.lookup(b["path"], item["name"])
+            direct(item.get("after", cursor))
+            source = self.lookup(b["path"], item["name"]) if "name" in item else None
             if source is None:
                 partial = True
+                if ordered:
+                    retired.clear()
                 continue
-            sub, err = self.resolve(source, trail + (k,))
+            sub, err, deprecated = self.resolve(source, trail + (k,))
             partial |= err
+            if err and ordered:
+                retired.clear()
             for name, pos in sub.items():
                 if item.get("op") and ((name in item["keys"]) != (item["op"] == "Pick")):
                     continue
                 values[name] = pos
-        for name, line in b["members"]:
-            values[name] = [b["path"], line]
-        self.cache[k] = values, partial
-        return values, partial
+                retired[name] = name in deprecated and (ordered or retired.get(name, True))
+        direct(len(b["members"]))
+        self.cache[k] = values, partial, frozenset(key for key, old in retired.items() if old)
+        return self.cache[k]
 
     def match(self, left, right, t, u):
         comp = left["component"]
         hints = {title_hint(t), title_hint(u)} - GEN - {""}
+        child = nested_component(t, comp)
+        if child != nested_component(u, comp):
+            child = ""
         wanted = keys(t) | keys(u)
         candidates = {}
-        for q in hints | {comp}:
+        for q in hints | {comp, child}:
             for b in self.pool.get(q, []):
                 candidates[b["ref"]] = b
         scored = []
@@ -170,6 +214,8 @@ class Index:
             relative = b["folder"] == comp or b["stem"] == comp
             exact = bool(comp and suffix in {comp, "td" + comp, "i" + comp})
             titled = bool(hints & {ident, suffix, suffix.removeprefix("td")})
+            if child and suffix == child and (relative or child in {b["folder"], b["stem"]}):
+                titled = True
             kind = b["label"]
             prop = bool(
                 re.search(
@@ -198,7 +244,7 @@ class Index:
                 continue
             if not (prop or exact or titled):
                 continue
-            values, partial = self.resolve(b)
+            values, partial, _ = self.resolve(b)
             names = {public_key(k, values, kind) for k in wanted}
             hit = len(names & values.keys())
             coverage = hit / max(1, len(names))
@@ -225,8 +271,11 @@ class Index:
             if score < 42:
                 continue
             scored.append((score, b, values, partial, hit, len(names)))
+        if child:
+            scoped = [x for x in scored if x[1]["short"] == child]
+            scored = scoped or scored
         if not scored:
-            return "unresolved", None, {}
+            return "unresolved", None, {}, frozenset()
         # Prefer the typed declaration over matching run-time propTypes for the same component.
         # Do not pick between unrelated declarations with equal evidence.
         typed = {}
@@ -250,7 +299,7 @@ class Index:
                 # other field at the very same declaration sites. Keep the superset.
                 if len(values) > len(other) and all(values.get(k) == v for k, v in other.items()):
                     continue
-                return "ambiguous", None, {}
+                return "ambiguous", None, {}, frozenset()
         return (
             "matched",
             {
@@ -264,4 +313,5 @@ class Index:
                 "declared": len(values),
             },
             values,
+            self.cache[b["ref"]][2],
         )

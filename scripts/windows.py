@@ -5,7 +5,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 
+from propparity.cli import display_rows  # noqa: E402
 from propparity.crosscheck import scan  # noqa: E402
+from propparity.delta import findings, locations  # noqa: E402
 
 CAPTIONS = {
     "default-value": "默认值与源码中的字面量不同",
@@ -32,43 +34,47 @@ def present(result):
         print("没有匹配到可检查的声明。请确认这个目录包含源码和至少两种语言的 Markdown 参数表。")
         return 2
     print("以下为复查线索，运行过程中没有修改文件。")
-    for kind in CAPTIONS:
-        found = 0
-        for page in result["pages"]:
-            for table in page["tables"]:
-                for item in table["findings"]:
-                    if item["kind"] != kind:
-                        continue
-                    if not found:
-                        print("\n◆", CAPTIONS[kind])
-                    found += 1
+    raw_rows = list(findings(result))
+    rows = list(display_rows(raw_rows))
+    if len(rows) < len(raw_rows):
+        print(f"共 {len(raw_rows)} 条提示，合并重复项后显示 {len(rows)} 条。")
+    single_doc_kinds = {"default-value", "type-shape", "callback-order"}
+    for kind, caption in CAPTIONS.items():
+        group = [row for row in rows if row[2]["kind"] == kind]
+        if not group:
+            continue
+        print("\n◆", caption)
+        for page, table, item in group:
+            print("\n ", item["field"], end="")
+            if kind in single_doc_kinds:
+                if kind == "callback-order":
+                    print("  文档", item["observed"], "  声明", item["expected"])
+                else:
+                    print("  文档", item["observed"], "  源码", item["expected"])
+                for path, ln in locations(page, table, item):
+                    loc = path if ln is None else path + "#L" + str(ln)
+                    print("    文档", loc)
+            else:
+                if kind == "possible-omission":
+                    print("  待看第", item["check_side"] + 1, "份文档，定位到表头")
+                else:
+                    print("  待核对", item["observed"])
+                if kind == "shared-spelling-hint":
+                    locs = locations(page, table, item)
+                else:
                     lines = list(table["doc_lines"])
                     if "lines" in item:
-                        lines = item["lines"]
+                        lines = list(item["lines"])
                     else:
-                        lines[item["side"]] = item["doc_line"]
+                        if "side" in item:
+                            lines[item["side"]] = item["doc_line"]
                         if "check_line" in item:
                             lines[item["check_side"]] = item["check_line"]
-                    print("\n ", item["field"], end="")
-                    if kind == "callback-order":
-                        print("  文档", item["observed"], "  声明", item["expected"])
-                    elif kind in {"default-value", "type-shape"}:
-                        print(
-                            "  第",
-                            item["check_side"] + 1,
-                            "份文档",
-                            item["observed"],
-                            "  源码",
-                            item["expected"],
-                        )
-                    elif kind == "possible-omission":
-                        print("  待看第", item["check_side"] + 1, "份文档，定位到表头")
-                    else:
-                        print("  待核对", item["observed"])
-                    for j, (path, ln) in enumerate(zip(page["paths"], lines), 1):
-                        if ln is not None:
-                            print("   ", j, path + "#L" + str(ln))
-                    print("    源码", item["source"][0] + "#L" + str(item["source"][1]))
+                    locs = list(zip(page["paths"], lines))
+                for j, (path, ln) in enumerate(locs, 1):
+                    if ln is not None:
+                        print("   ", j, path + "#L" + str(ln))
+            print("    源码", item["source"][0] + "#L" + str(item["source"][1]))
     if not s["pairs_with_findings"]:
         print("已匹配的范围内没有触发提示。未匹配的表仍需检查。")
     print("\n详细结果可通过 propparity 的 --json 选项查看。")

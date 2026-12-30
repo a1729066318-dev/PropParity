@@ -57,6 +57,27 @@ once. A zero count means that the check had no comparable cells.
 Repeated fields or cells in rows with unexpected widths are skipped. These
 are GitHub notices. Only `--fail-on-findings` treats them as failures.
 
+### Vue setup defaults
+
+For `<script setup lang="ts">` the scanner looks for one top-level
+`withDefaults(defineProps<Props>(), { ... })` expression or a simple constant
+binding. It supports unambiguous local interfaces and selected local type
+aliases, including `Partial<{ ... }>`. A numeric literal for `string | number`
+also requires that exact two-member union in the document type cell, in
+either order. A quoted number is a string. Imported types, overlapping
+macros such as `defineModel`, spreads and computed defaults can prevent a
+check. [Run the example](vue.md) to see how shared rows are displayed.
+
+### Suggestions held for review
+
+`tables[].unverified` keeps evidence that needs a human decision.
+`deprecated-target` means the suggested destination has a resolved
+`@deprecated` tag. `distinct-api-roles` marks a narrow case where a Vue slot
+or inherited callback has separate source evidence from the similarly named
+property. Its `role_source` gives the second location. These records are
+excluded from failure policies. A matching exact field can still yield a
+default or type notice.
+
 ## Boundaries
 
 Input is UTF-8. The default size limit is 2 MiB per file. Hidden and common dependency,

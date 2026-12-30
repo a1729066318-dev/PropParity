@@ -207,7 +207,41 @@ def compare_order(pair, values, signatures):
                 }
 
 
-def review(pair, sets, findings, unverified):
+def distinct_role(item, pair, src, index):
+    """A known slot or a consumed inherited callback can resemble a different prop."""
+    path, line = item["source"]
+    name = src["name"]
+    if path != src["file"] or len(index.by_id[path, name]) != 1:
+        return
+    observed = item["observed"]
+    rows = [[r for r in table["rows"] if r["key"] == observed] for table in pair]
+    if any(len(rs) != 1 or rs[0]["raw"] != observed for rs in rows):
+        return
+    cell = rows[0][0].get("type")
+    if not cell or cell != rows[1][0].get("type"):
+        return
+    if src["kind"] == "object" and not src["partial"] and cell == "v-slot":
+        role = "slot"
+    elif (
+        src["kind"] == "interface"
+        and src["partial"]
+        and re.fullmatch(r"function\([^)]*\)\s*:\s*string", cell, re.I)
+    ):
+        role = "callback"
+    else:
+        return
+    evidence = [
+        at
+        for owner, kind, props, uses in index.by_path[path].get("roles", ())
+        if owner == name and kind == role and [item["field"], line] in props
+        for key, at in uses
+        if key == observed
+    ]
+    if len(evidence) == 1:
+        return dict(item, reason="distinct-api-roles", role=role, role_source=[path, evidence[0]])
+
+
+def review(pair, sets, findings, unverified, deprecated=frozenset(), src=None, index=None):
     # In some translations a common table is split into several sections.
     def common(title):
         return bool(
@@ -218,11 +252,21 @@ def review(pair, sets, findings, unverified):
 
     asymmetric = common(pair[0]["title"]) != common(pair[1]["title"])
     for item in findings:
-        if item["kind"] == "possible-omission":
-            side = item["check_side"]
+        if item["kind"] == "shared-spelling-hint":
+            key = item["field"]
+        else:
             key = next(
                 r["key"] for r in pair[item["side"]]["rows"] if r["line"] == item["doc_line"]
             )
+        if key in deprecated:
+            unverified.append(dict(item, reason="deprecated-target"))
+            continue
+        if item["kind"] == "shared-spelling-hint" and src and index:
+            if note := distinct_role(item, pair, src, index):
+                unverified.append(note)
+                continue
+        if item["kind"] == "possible-omission":
+            side = item["check_side"]
             other = [t["line"] for t in sets[side] if t is not pair[side] and key in keys(t)]
             if asymmetric or other:
                 unverified.append(
@@ -257,7 +301,7 @@ def analyze(docs, asts, ignored=()):
             "table_counts": list(map(len, sets)),
         }
         for x, y in aligned:
-            status, src, values = index.match(left, right, x, y)
+            status, src, values, deprecated = index.match(left, right, x, y)
             if src:
                 for tab in (x, y):
                     for item in tab["rows"]:
@@ -283,7 +327,9 @@ def analyze(docs, asts, ignored=()):
                     k: values[k] for k in sorted(values.keys() & (maps[0].keys() | maps[1].keys()))
                 }
                 items, row["unverified"] = assess(x, y, values)
-                row["findings"] = list(review((x, y), sets, items, row["unverified"]))
+                row["findings"] = list(
+                    review((x, y), sets, items, row["unverified"], deprecated, src, index)
+                )
                 row["findings"].extend(compare_order((x, y), values, signatures))
                 row["findings"].extend(contracts.check(src, values, maps))
             page["tables"].append(row)
@@ -318,7 +364,8 @@ def analyze(docs, asts, ignored=()):
                 item["reason"]
                 for t in all_tables
                 for item in t["unverified"]
-                if item["reason"] in ("different-scope", "another-table")
+                if item["reason"]
+                in ("different-scope", "another-table", "deprecated-target", "distinct-api-roles")
             )
         ),
         "pairs_with_findings": sum(any(t["findings"] for t in p["tables"]) for p in pages),

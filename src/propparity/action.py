@@ -9,10 +9,20 @@ from itertools import islice
 from pathlib import Path, PureWindowsPath
 from urllib.parse import quote
 
-from propparity.cli import CONFLICTS, annotations, describe, escape, findings, locations
+from propparity.cli import (
+    CONFLICTS,
+    annotations,
+    coverage_warnings,
+    describe,
+    display_count,
+    display_rows,
+    escape,
+    findings,
+    locations,
+)
 from propparity.crosscheck import scan
-from propparity.delta import partition
-from propparity.git_base import scan_commit
+from propparity.delta import partition, scope_changes, unlinked
+from propparity.git_base import missing_checkout_inputs, scan_commit
 
 
 def _options():
@@ -29,13 +39,29 @@ def _options():
     limit = os.environ.get("PP_MAX_ANNOTATIONS", "10")
     if not re.fullmatch(r"[0-9]{1,2}", limit) or int(limit) > 50:
         raise ValueError("max-annotations must be an integer from 0 through 50.")
-    return root, root.relative_to(workspace), policy, int(limit)
+    return root, workspace, policy, int(limit)
+
+
+def _checkout(root, workspace):
+    """Find the nearest checkout, including Git worktrees, inside this workspace."""
+    directory = root
+    while True:
+        marker = directory / ".git"
+        if marker.is_dir() or marker.is_file():
+            return directory
+        if directory == workspace:
+            return None
+        directory = directory.parent
+
+
+def _code(text):
+    text = " ".join(text.split()).replace("`", "'")
+    return "`" + text[:360] + "`"
 
 
 def _cell(text):
-    # Keep paths and API text inside a single code span in a Markdown table.
-    text = " ".join(text.split()).replace("`", "'").replace("|", r"\|")
-    return "`" + text[:360] + "`"
+    # Only tables need pipe escaping. Lists should show the original path.
+    return _code(text.replace("|", r"\|"))
 
 
 def _location(prefix, path, line):
@@ -77,14 +103,20 @@ def _coverage_details(report, baseline, prefix):
                 if parts.anchor or ".." in parts.parts:
                     examples.append("(path unavailable)")
                 else:
-                    examples.append(_cell((prefix / path).as_posix()))
+                    examples.append(_code((prefix / path).as_posix()))
             if len(entries) > 3:
                 examples.append(f"{len(entries) - 3} more")
             details[title] = ", ".join(examples)
     return details
 
 
-def _summary(counts, stats, base, rows, prefix, policy, details):
+def _lost_pages(dropped, current, prefix):
+    pairs = {tuple(sorted(p["paths"])) for p, _, _ in unlinked(dropped, current)}
+    for paths in nsmallest(3, pairs):
+        yield " and ".join(_code((prefix / path).as_posix()) for path in paths)
+
+
+def _summary(counts, stats, base, rows, prefix, policy, details, warnings, lost, kind_changes=()):
     label = "New findings" if base is not None else "Findings"
     lines = [
         "## PropParity",
@@ -109,21 +141,66 @@ def _summary(counts, stats, base, rows, prefix, policy, details):
                 "reported. A deleted or unmatched table can also remove a finding.",
             ]
         )
+        if warnings:
+            lines.extend(["", *(f"- {message}" for message in warnings)])
+        if lost:
+            lines.extend(["", "**Affected base pages** (up to three pairs)", ""])
+            lines.extend(f"- {pair}" for pair in lost)
+        if kind_changes:
+            lines.extend(
+                [
+                    "",
+                    "**Review the same field** · The finding changed kind. Check both versions before counting a fix.",
+                    "",
+                ]
+            )
+            for before, after in kind_changes[:3]:
+                path, line = locations(*before)[0]
+                previous = _code(f"{(prefix / path).as_posix()}:{line}")
+                current = _location(prefix, *locations(*after)[0])
+                lines.append(
+                    f"- {_code(after[2]['field'])} · {_code(before[2]['kind'])} → {_code(after[2]['kind'])} "
+                    f"· base {previous} → current {current}"
+                )
+            if len(kind_changes) > 3:
+                lines.append(
+                    f"- {len(kind_changes) - 3} more. Use the CLI with `--verbose` for all changes."
+                )
+    if deferred := stats.get("deferred_hints", {}).get("deprecated-target"):
+        lines.extend(
+            [
+                "",
+                f"Name suggestions targeting @deprecated members in this scan were set aside "
+                f"({deferred}). Review their source and document locations in the CLI JSON "
+                "under `unverified`.",
+            ]
+        )
+    if count := stats.get("deferred_hints", {}).get("distinct-api-roles"):
+        lines.extend(
+            [
+                "",
+                f"Spelling suggestions with separate callback or slot evidence ({count}) "
+                "were set aside. See both source locations under `unverified` in the CLI JSON.",
+            ]
+        )
     if details:
         lines.extend(["", "**Coverage details**", ""])
         lines.extend(f"- {title} · {paths}" for title, paths in details.items())
     if not stats["linked_tables"]:
         lines.extend(["", "**No source-linked tables. Check the scan path and table format.**"])
     if rows:
+        preview = list(display_rows(rows))
+        if note := display_count(len(rows), len(preview)):
+            lines.extend(["", note.strip()])
         lines.extend(["", "| Documentation | Finding | Source |", "| --- | --- | --- |"])
-        for page, table, item in rows[:20]:
+        for page, table, item in preview[:20]:
             positions = ", ".join(
                 _location(prefix, path, line) for path, line in locations(page, table, item)
             )
             source = _location(prefix, *item["source"])
             lines.append(f"| {positions} | {_cell(describe(item))} | {source} |")
-        if len(rows) > 20:
-            lines.extend(["", f"{len(rows) - 20} more findings omitted from this preview."])
+        if len(preview) > 20:
+            lines.extend(["", f"{len(preview) - 20} more findings omitted from this preview."])
     lines.extend(["", "Only linked tables are checked. Review these suggestions in context.", ""])
     return "\n".join(lines)
 
@@ -135,14 +212,25 @@ def _append(variable, text):
 
 
 def run():
-    root, prefix, policy, limit = _options()
+    root, workspace, policy, limit = _options()
+    checkout = _checkout(root, workspace)
+    prefix = root.relative_to(checkout or workspace)
     sha = os.environ.get("PP_BASE", "")
+    if sha and checkout is None:
+        raise ValueError("base-sha requires a Git checkout inside the workspace.")
     baseline = scan_commit(root, sha) if sha else None
     report = scan(root)
     stats = report["summary"]
+    omitted = list(missing_checkout_inputs(root)) if checkout is not None else []
+    if omitted:
+        report["skipped_files"].extend(
+            {"path": path, "reason": "skip-worktree"} for path in omitted
+        )
+        stats["skipped_files"] = len(report["skipped_files"])
     base = baseline["summary"] if baseline else None
+    kind_changes = []
     if baseline:
-        rows, existing, dropped = partition(report, baseline)
+        rows, existing, dropped = partition(report, baseline, kind_changes=kind_changes)
     else:
         rows, existing, dropped = list(findings(report)), [], []
     # Surface conflicts before advisory hints when annotations are capped.
@@ -156,8 +244,21 @@ def run():
     elif details:
         coverage = "partial"
         print("::warning title=PropParity::Partial scan. " + ". ".join(details) + ".")
-    if base and base["linked_tables"] > stats["linked_tables"]:
-        print("::warning title=PropParity::Fewer tables linked than in the base. Check coverage.")
+    warnings, lost = [], []
+    if baseline:
+        changes = scope_changes(report, baseline, rows, dropped)
+        warnings = list(coverage_warnings(stats, base, changes))
+        if changes["no_longer_linked"]:
+            lost = list(_lost_pages(dropped, report, prefix))
+        for message in warnings:
+            print("::warning title=PropParity::" + message)
+    if omitted:
+        note = (
+            f"Sparse checkout omitted {len(omitted)} eligible input(s). "
+            "Check out all source and documentation under the scan path."
+        )
+        print("::warning title=PropParity::" + note)
+        details["Sparse checkout"] = note
     counts = {
         "findings": len(rows),
         "conflicts": conflicts,
@@ -168,11 +269,14 @@ def run():
         "coverage": coverage,
     }
     _append("GITHUB_OUTPUT", "".join(f"{k}={v}\n" for k, v in counts.items()))
-    _append("GITHUB_STEP_SUMMARY", _summary(counts, stats, base, rows, prefix, policy, details))
+    _append(
+        "GITHUB_STEP_SUMMARY",
+        _summary(counts, stats, base, rows, prefix, policy, details, warnings, lost, kind_changes),
+    )
     for line in islice(annotations(rows, prefix), limit):
         print(line)
     print("PropParity " + " ".join(f"{k}={v}" for k, v in counts.items()))
-    if coverage == "uncovered" and policy != "never":
+    if (coverage == "uncovered" or omitted) and policy != "never":
         return 2
     if policy == "findings" and rows or policy == "conflicts" and conflicts:
         return 1

@@ -18,10 +18,10 @@ TYPES = set(
     "type types datatype 类型 属性类型 参数类型 数据类型 型 タイプ tipo typ 유형 타입 тип".split()
 )
 DEFAULTS = set(
-    "default defaults defaultvalue defaultvalues 默认 默认值 缺省值 默認值 只读值 初期値 デフォルト デフォルト値 기본값 défaut pardéfaut standard predeterminado padrão".split()
+    "default defaults defaultvalue defaultvalues 默认 默认值 缺省值 默認值 只读值 初期値 デフォルト デフォルト値 기본값 défaut pardéfaut valeurpardéfaut standard predeterminado padrão".split()
 )
 FIELDS = set(
-    "name property properties prop props parameter param attribute attributes option field 参数 属性 属性名 参数名 名称 字段 参数名称 配置 配置项 属性名称 参數 屬性 属性名 名前 プロパティ パラメータ 이름 속성 nom attribut nombre propiedad nome свойство".split()
+    "name property properties prop props propname parameter param attribute attributes option field 参数 属性 属性名 参数名 名称 字段 参数名称 配置 配置项 属性名称 参數 屬性 属性名 名前 プロパティ パラメータ 이름 속성 nom nomdepropriété attribut nombre propiedad nome свойство".split()
 )
 IGNORE_HEAD = re.compile(
     r"\b(events?|methods?|slots?|css variables?|styles?|emits?|callbacks?|animations?|theme tokens?)\s*$|事件$|方法$|插槽$|样式变量$|イベント$|スロット$",

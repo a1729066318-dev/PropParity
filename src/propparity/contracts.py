@@ -42,10 +42,21 @@ def compare_type(observed, expected):
         return x, y
 
 
+def number_or_string(text):
+    """Only the literal two-member union, in either order, can confirm this check."""
+    if not text or len(text) > 90:
+        return False
+    text = text.strip().replace(r"\|", "|")
+    if re.fullmatch(r"`[^`]+`", text):
+        text = text[1:-1].strip()
+    return bool(re.fullmatch(r"(?:string\s*\|\s*number|number\s*\|\s*string)", text))
+
+
 class Contracts:
     def __init__(self, index):
         self.defaults = defaultdict(list)
         self.bindings = defaultdict(list)
+        self.numeric_unions = defaultdict(list)
         self.types = defaultdict(list)
         self.default_checks = self.type_checks = 0
         for path, ast in index.by_path.items():
@@ -55,6 +66,15 @@ class Contracts:
                 self.defaults[path, decl, key].append(([path, line], normalize_literal(value)))
             for key, line, text in ast.get("types", []):
                 self.types[path, line, key].append(text)
+            # Setup defaults belong only to this SFC's own named props declaration.
+            for name, decl, key, line, value in ast.get("setupDefaults", []):
+                self.bindings[path, decl, name, key].append(
+                    ([path, line], normalize_literal(value))
+                )
+            for name, decl, key, line, value in ast.get("numericUnionDefaults", []):
+                self.numeric_unions[path, decl, name, key].append(
+                    ([path, line], normalize_literal(value))
+                )
             for name, component, key, line, value in ast.get("bindings", []):
                 block = index.lookup(path, name)
                 if not block or block["label"] not in {"interface", "type"}:
@@ -73,7 +93,9 @@ class Contracts:
             path, line = values[key]
             identity = path, line, key
             types = self.types.get(identity, [])
-            defaults = self.bindings.get((src["file"], src["line"], src["name"], key), [])
+            owner = src["file"], src["line"], src["name"], key
+            defaults = self.bindings.get(owner, [])
+            union = self.numeric_unions.get(owner, [])
             if not src["partial"] and not defaults:
                 defaults = self.defaults.get(identity, [])
             lines = [m[key][0]["line"] if key in m else None for m in maps]
@@ -94,8 +116,12 @@ class Contracts:
                             expected=pair[1],
                             source=values[key],
                         )
-                if len(defaults) == 1 and row.get("literal") is not None:
-                    position, expected = defaults[0]
+                candidates = defaults
+                if union and not defaults and number_or_string(row.get("type")):
+                    if row.get("literal") not in ("true", "false"):
+                        candidates = union
+                if len(candidates) == 1 and row.get("literal") is not None:
+                    position, expected = candidates[0]
                     if expected is None:
                         continue
                     self.default_checks += 1

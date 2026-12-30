@@ -80,6 +80,31 @@ class ActionTests(unittest.TestCase):
         )
         self.summary = summary.read_text(encoding="utf-8")
 
+    def test_deprecated_name_does_not_block_or_look_like_a_repair(self):
+        folder = self.workspace / "test-case" / "panel"
+        folder.mkdir(parents=True)
+        code = (
+            "export interface PanelProps {\n width:number\n size:number\n indicatorSize:number\n}"
+        )
+        source = folder / "Panel.ts"
+        source.write_text(code, encoding="utf8")
+        for lang in ["zh", "en"]:
+            (folder / f"{lang}.md").write_text(
+                "## Props\n| Name | Type |\n| --- | --- |\n"
+                "| width | number |\n| size | number |\n| indicator | number |\n",
+                encoding="utf8",
+            )
+        base = self.commit()
+        source.write_text(
+            code.replace("indicatorSize", "/** @deprecated */\n indicatorSize"), encoding="utf8"
+        )
+        self.check(path="test-case", PP_BASE=base, PP_FAIL_ON="findings")
+        self.assertEqual(self.counts["findings"], "0")
+        self.assertEqual(self.counts["dropped"], "1")
+        self.assertIn("@deprecated", self.summary)
+        self.assertIn("`unverified`", self.summary)
+        self.assertNotIn("::notice file=", self.text)
+
     def test_outputs_and_coverage(self):
         self.check()
         self.assertEqual(
@@ -170,6 +195,19 @@ class ActionTests(unittest.TestCase):
         self.assertIn("`中文 docs/chip ' [42%].ts`", self.summary)
         self.assertNotIn(str(self.workspace), self.summary)
 
+    def test_pipes_in_lists_and_tables(self):
+        from propparity.action import _cell, _coverage_details, _lost_pages
+
+        name = "chip|badge/en.md"
+        scan = {"pages": [], "parse_errors": [name], "skipped_files": []}
+        page = {"paths": [name, "chip|badge/zh.md"]}
+        table = {"declaration": {"file": "src/chip.ts", "name": "Props"}}
+        lost = list(_lost_pages([(page, table, {})], scan, Path("lib")))
+        self.assertEqual(lost, ["`lib/chip|badge/en.md` and `lib/chip|badge/zh.md`"])
+        details = _coverage_details(scan, None, Path("lib"))
+        self.assertIn("`lib/chip|badge/en.md`", details.values())
+        self.assertEqual(_cell(name), r"`chip\|badge/en.md`")
+
     def test_unreadable_paths_cannot_disclose_runner_directories(self):
         from propparity.action import _coverage_details
 
@@ -247,6 +285,48 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD"), base)
         self.assertTrue(self.zh.read_text(encoding="utf-8").startswith("\n\n"))
 
+    def test_omission_after_an_incorrect_callback_preserves_both_counts(self):
+        base = self.commit()
+        body = self.zh.read_text(encoding="utf-8")
+        self.zh.write_text(
+            "\n".join(line for line in body.splitlines() if "onToggle" not in line) + "\n",
+            encoding="utf-8",
+        )
+        self.check(code=1, PP_BASE=base, PP_FAIL_ON="findings", PP_MAX_ANNOTATIONS="0")
+        self.assertEqual(len(self.counts), 7)
+        self.assertEqual(self.counts["findings"], "1")
+        self.assertEqual(self.counts["existing"], "2")
+        self.assertEqual(self.counts["dropped"], "1")
+        self.assertEqual(self.counts["conflicts"], "0")
+        self.assertIn("Review the same field", self.summary)
+        self.assertIn("`onToggle`", self.summary)
+        self.assertIn("`callback-order` → `possible-omission`", self.summary)
+        self.assertIn("chip/zh.md:7", self.summary)
+        self.assertNotIn("::notice", self.text)
+        self.assertNotIn("::warning", self.text)
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-B",
+                "-S",
+                str(ROOT / "scripts/check.py"),
+                str(self.package),
+                "--base-sha",
+                base,
+                "--verbose",
+            ],
+            cwd=self.workspace,
+            capture_output=True,
+            encoding="utf8",
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("1 review hint.", result.stdout)
+        self.assertIn("onToggle", result.stdout)
+        self.assertIn("callback-order -> possible-omission", result.stdout)
+        self.assertIn("chip/zh.md:7", result.stdout)
+
     def test_repair_and_regression(self):
         broken = self.zh.read_text(encoding="utf-8")
         corrected = broken.replace(
@@ -273,3 +353,61 @@ class ActionTests(unittest.TestCase):
         self.assertIn("Fewer tables", self.text)
         self.assertEqual(self.counts["linked-tables"], "1")
         self.assertEqual(self.counts["dropped"], "2")
+        self.assertIn("2 dropped findings", self.summary)
+        self.assertIn("Affected base pages", self.summary)
+        self.assertEqual(self.summary.count("中文 docs/chip/zh.md"), 1)
+
+    def test_limit_and_escape_examples_of_missing_base_pages(self):
+        for name in ("a`b", "beta", "gamma", "theta"):
+            shutil.copytree(self.package / "chip", self.package / name)
+        base = self.commit()
+        for name in ("a`b", "beta", "gamma", "theta"):
+            (self.package / name / "zh.md").unlink()
+        self.check(PP_BASE=base, PP_MAX_ANNOTATIONS="0")
+        self.assertEqual(self.counts["dropped"], "8")
+        self.assertNotIn("a`b", self.summary)
+        self.assertIn("a'b/zh.md", self.summary)
+        self.assertIn("gamma/zh.md", self.summary)
+        self.assertNotIn("theta/zh.md", self.summary)
+        self.assertNotIn("/zh.md", self.text)
+
+    def test_a_repair_in_a_linked_pair_does_not_warn(self):
+        base = self.commit()
+        self.zh.write_text(
+            self.zh.read_text(encoding="utf-8").replace(
+                "event: MouseEvent, active: boolean", "active: boolean, event: MouseEvent"
+            ),
+            encoding="utf-8",
+        )
+        self.check(PP_BASE=base)
+        self.assertEqual(self.counts["dropped"], "1")
+        self.assertNotIn("Affected base pages", self.summary)
+        self.assertNotIn("::warning", self.text)
+
+    def test_first_translation_explains_new_hints_and_preserves_policy(self):
+        self.zh.with_name("ja.md").unlink()
+        translation = self.zh.read_bytes()
+        self.zh.unlink()
+        base = self.commit()
+        self.zh.write_bytes(translation)
+        self.check(code=1, PP_BASE=base, PP_MAX_ANNOTATIONS="0", PP_FAIL_ON="conflicts")
+        self.assertEqual(self.counts["findings"], "2")
+        self.assertEqual(self.counts["conflicts"], "1")
+        self.assertEqual(self.counts["coverage"], "linked")
+        self.assertNotIn(" file=", self.text)
+        for output in (self.text, self.summary):
+            self.assertIn("No source-linked tables in the base", output)
+
+    def test_changed_page_pair_even_with_equal_coverage(self):
+        self.zh.with_name("ja.md").unlink()
+        base = self.commit()
+        self.zh.rename(self.zh.with_name("ja.md"))
+        self.check(PP_BASE=base)
+        self.assertEqual(self.counts["linked-tables"], "1")
+        self.assertEqual(self.counts["dropped"], "2")
+        self.assertEqual(self.counts["findings"], "2")
+        self.assertNotIn("Fewer tables", self.text)
+        for output in (self.text, self.summary):
+            self.assertIn("2 dropped findings", output)
+            self.assertIn("2 new findings", output)
+            self.assertIn("may predate", output)
