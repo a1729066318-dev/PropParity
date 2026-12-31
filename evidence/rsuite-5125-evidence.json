@@ -1,0 +1,104 @@
+{
+  "repo": "rsuite/rsuite",
+  "pr": 5125,
+  "base": "cbfaa363d85963f192c6d9d1432f959c916bc4e8",
+  "head": "746c8a5750424262c0a17e56a9809b82a585d32f",
+  "pull": "https://github.com/rsuite/rsuite/pull/5125",
+  "commit": "https://github.com/rsuite/rsuite/commit/746c8a5750424262c0a17e56a9809b82a585d32f",
+  "files": {
+    "base": {
+      "source": {
+        "path": "src/Button/Button.tsx",
+        "line": 63,
+        "order": [
+          "active",
+          "event"
+        ],
+        "params": "active: boolean, event: React.MouseEvent",
+        "text": "  onToggle?: (active: boolean, event: React.MouseEvent) => void;",
+        "blob": "7e07bb53b464c964571c2664e87bcd937370ee3f",
+        "sha256": "b9a0faa0a5e03a96264a0a71b7575735f5bf9449e1a66f8428669953158a0af8",
+        "bytes": 5572,
+        "raw": "https://raw.githubusercontent.com/rsuite/rsuite/cbfaa363d85963f192c6d9d1432f959c916bc4e8/src/Button/Button.tsx",
+        "url": "https://github.com/rsuite/rsuite/blob/cbfaa363d85963f192c6d9d1432f959c916bc4e8/src/Button/Button.tsx#L63"
+      },
+      "en": {
+        "path": "docs/pages/components/button/en-US/index.md",
+        "line": 108,
+        "order": [
+          "active",
+          "event"
+        ],
+        "params": "active: boolean, event: MouseEvent",
+        "text": "| onToggle    | (active: boolean, event: MouseEvent) => void         | Callback when the button is toggled between active and inactive states | ![][6.0.0] |",
+        "blob": "fe74cbef77f4300cc551ecb604da7415d7ce7a69",
+        "sha256": "e515835e7a3f533e20ff5b149058c66906a5cce394c3c26fffeb50568394cf45",
+        "bytes": 5241,
+        "raw": "https://raw.githubusercontent.com/rsuite/rsuite/cbfaa363d85963f192c6d9d1432f959c916bc4e8/docs/pages/components/button/en-US/index.md",
+        "url": "https://github.com/rsuite/rsuite/blob/cbfaa363d85963f192c6d9d1432f959c916bc4e8/docs/pages/components/button/en-US/index.md#L108"
+      },
+      "zh": {
+        "path": "docs/pages/components/button/zh-CN/index.md",
+        "line": 102,
+        "order": [
+          "event",
+          "active"
+        ],
+        "params": "event: React.MouseEvent, active: boolean",
+        "text": "| onToggle    | (event: React.MouseEvent, active: boolean) => void   | 切换状态时的回调           | ![][6.0.0] |",
+        "blob": "4d475d045a39eeb2395e1d243220222394a6b17c",
+        "sha256": "9786d0e6ae89c669cf0d5767256a6993ad7a045a3a766b7b92d97c9d40627e7e",
+        "bytes": 4330,
+        "raw": "https://raw.githubusercontent.com/rsuite/rsuite/cbfaa363d85963f192c6d9d1432f959c916bc4e8/docs/pages/components/button/zh-CN/index.md",
+        "url": "https://github.com/rsuite/rsuite/blob/cbfaa363d85963f192c6d9d1432f959c916bc4e8/docs/pages/components/button/zh-CN/index.md#L102"
+      }
+    },
+    "head": {
+      "source": {
+        "path": "src/Button/Button.tsx",
+        "line": 63,
+        "order": [
+          "active",
+          "event"
+        ],
+        "params": "active: boolean, event: React.MouseEvent",
+        "text": "  onToggle?: (active: boolean, event: React.MouseEvent) => void;",
+        "blob": "7e07bb53b464c964571c2664e87bcd937370ee3f",
+        "sha256": "b9a0faa0a5e03a96264a0a71b7575735f5bf9449e1a66f8428669953158a0af8",
+        "bytes": 5572,
+        "raw": "https://raw.githubusercontent.com/rsuite/rsuite/746c8a5750424262c0a17e56a9809b82a585d32f/src/Button/Button.tsx",
+        "url": "https://github.com/rsuite/rsuite/blob/746c8a5750424262c0a17e56a9809b82a585d32f/src/Button/Button.tsx#L63"
+      },
+      "en": {
+        "path": "docs/pages/components/button/en-US/index.md",
+        "line": 108,
+        "order": [
+          "active",
+          "event"
+        ],
+        "params": "active: boolean, event: MouseEvent",
+        "text": "| onToggle    | (active: boolean, event: MouseEvent) => void         | Callback when the button is toggled between active and inactive states | ![][6.0.0] |",
+        "blob": "fe74cbef77f4300cc551ecb604da7415d7ce7a69",
+        "sha256": "e515835e7a3f533e20ff5b149058c66906a5cce394c3c26fffeb50568394cf45",
+        "bytes": 5241,
+        "raw": "https://raw.githubusercontent.com/rsuite/rsuite/746c8a5750424262c0a17e56a9809b82a585d32f/docs/pages/components/button/en-US/index.md",
+        "url": "https://github.com/rsuite/rsuite/blob/746c8a5750424262c0a17e56a9809b82a585d32f/docs/pages/components/button/en-US/index.md#L108"
+      },
+      "zh": {
+        "path": "docs/pages/components/button/zh-CN/index.md",
+        "line": 102,
+        "order": [
+          "active",
+          "event"
+        ],
+        "params": "active: boolean, event: React.MouseEvent",
+        "text": "| onToggle    | (active: boolean, event: React.MouseEvent) => void   | 切换状态时的回调           | ![][6.0.0] |",
+        "blob": "8fc9f2e07d42dffda8f28959638652262c7d974d",
+        "sha256": "ec4cb9bf7d1fa6736ff6baa60ae70709950fbf139b5f0db18ad70545b7b23f2b",
+        "bytes": 4330,
+        "raw": "https://raw.githubusercontent.com/rsuite/rsuite/746c8a5750424262c0a17e56a9809b82a585d32f/docs/pages/components/button/zh-CN/index.md",
+        "url": "https://github.com/rsuite/rsuite/blob/746c8a5750424262c0a17e56a9809b82a585d32f/docs/pages/components/button/zh-CN/index.md#L102"
+      }
+    }
+  }
+}

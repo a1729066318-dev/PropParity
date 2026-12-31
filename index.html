@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>PropParity · API documentation check</title>
+<meta name="description" content="Check localized Markdown API tables against TypeScript and Vue declarations in your browser. Review RSuite #5125 before and after the fix.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script defer src="proof.js"></script>
+<script defer src="repo.js"></script>
+<script defer src="export.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap nav">
+<a href="./" class="brand" aria-label="PropParity"><img src="mark.svg" width="35" height="35" alt="">PropParity</a>
+<span class="ver">v0.7.0</span>
+<nav><button id="guide" data-en="How it works" data-zh="使用说明"></button>
+<a class="gh" href="https://github.com/a1729066318-dev/PropParity" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12 .8a11.4 11.4 0 0 0-3.6 22.2c.6.1.8-.2.8-.5v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.3.7-1.6-2.5-.3-5.2-1.3-5.2-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.7 0C17.1 4.9 18 5.3 18 5.3c.7 1.6.3 2.8.2 3.1.7.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.1v3.2c0 .3.2.6.8.5A11.4 11.4 0 0 0 12 .8Z"/></svg><span>GitHub</span></a>
+<button id="lang"></button></nav></div></header>
+<main class="wrap">
+<noscript>This checker needs JavaScript. 此页面需要启用 JavaScript。</noscript>
+<section class="hero" id="scan">
+<img src="art.svg" class="art" alt="">
+<div class="heroBody">
+<h1 data-en="Check API docs against source" data-zh="用源码核对多语言 API 文档"></h1>
+<p class="lead" data-en="Spot differences in names, types, default values and callback order." data-zh="对照字段名、类型、默认值和回调参数顺序，定位到具体行。"></p>
+<div class="modes">
+<button id="byUrl" aria-pressed="true" data-en="GitHub link" data-zh="GitHub 链接"></button>
+<button id="byText" aria-pressed="false" data-en="Paste or open files" data-zh="粘贴或选取文件"></button>
+</div>
+<form id="githubForm">
+<div class="search">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>
+<input type="text" id="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="260" value="github.com/rsuite/rsuite/pull/5125" aria-label="GitHub URL">
+<button class="primary" id="go"><span data-en="Run check" data-zh="开始检查"></span> <span aria-hidden="true">→</span></button></div>
+<div id="picker" hidden><label for="component" data-en="Choose one component" data-zh="选择要检查的组件"></label><select id="component"></select><button type="button" class="primary" id="runGroup" data-en="Check files" data-zh="检查所选文件"></button></div>
+<div class="hints"><p class="fine" id="prompt"></p><button type="button" id="catalog" data-en="Browse RSuite snapshot →" data-zh="选择 RSuite 快照中的组件 →"></button></div></form>
+</div>
+<form id="textForm" hidden>
+<div class="localBar">
+<label><span data-en="Component" data-zh="组件名"></span> <input id="name" value="Button" maxlength="54" required autocapitalize="none" spellcheck="false"></label>
+<label><span data-en="Source" data-zh="源码格式"></span> <select id="type"><option>tsx</option><option>ts</option><option>vue</option><option>jsx</option><option>js</option></select></label>
+<button id="reset" type="button" data-zh="载入示例" data-en="Load example"></button>
+<button id="clear" type="button" data-zh="清空" data-en="Clear"></button>
+</div>
+<div id="editors"></div>
+<div class="localBar bottom"><span data-zh="文件仅在此浏览器中读取，每个文件限 512 KiB。" data-en="Files stay in this browser. Up to 512 KiB per file."></span>
+<button id="quick" type="button" data-en="Just callback order" data-zh="只查回调顺序"></button><button id="scanText" class="primary" data-en="Check all rules →" data-zh="运行全部规则 →"></button></div>
+</form>
+<div class="status" hidden id="progress"><span id="stage" role="status"></span><button id="stop" data-zh="取消" data-en="Cancel"></button></div>
+</section>
+<div id="error" role="alert" hidden></div>
+<div id="rsuite-5125"><p id="stale" hidden data-en="These results belong to the previous input. Run the check to update them." data-zh="以下是上次输入的结果。重新运行后即可更新和导出。"></p>
+<section id="report" tabindex="-1" aria-live="polite" aria-atomic="false"></section></div>
+</main>
+<footer class="wrap"><div><b>PropParity</b> <span data-en="· Runs in your browser" data-zh="· 在浏览器内运行"></span></div><div><button id="privacy" data-en="Data &amp; limits" data-zh="数据与限制"></button><a href="notices.txt" target="_blank" rel="noopener" data-en="Open-source notices" data-zh="开源许可"></a></div></footer>
+<dialog id="about" aria-labelledby="aboutTitle"><div class="dlgTitle"><h2 id="aboutTitle" data-en="How it works" data-zh="使用说明"></h2><button id="close" aria-label="Close">×</button></div><div id="instructions"></div></dialog>
+</body>
+</html>

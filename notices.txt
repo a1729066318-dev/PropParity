@@ -1,0 +1,27 @@
+PropParity · Browser edition
+https://github.com/a1729066318-dev/PropParity
+This free project demo uses the 0.7.0 comparison rules. The website is distributed under the same MIT license as PropParity. The browser runs the original Python matching code. The TypeScript adapter replaces the Node.js stdin/stdout interface. The optional quick check and the component selector are separate web features.
+
+Source and licenses
+PropParity v0.7.0 (MIT)
+https://github.com/a1729066318-dev/PropParity/tree/8b3755d75c66709a7e7b98dcbcacea94278fb216
+licenses/propparity.txt
+
+TypeScript 5.9.3 (Apache 2.0)
+https://github.com/microsoft/TypeScript/tree/v5.9.3
+runtime/typescript.js includes an added browser module export.
+licenses/typescript.txt and licenses/typescript-notices.txt
+
+Pyodide 314.0.8 (Mozilla Public License 2.0)
+The unmodified Pyodide runtime files originate from npm package pyodide@314.0.8.
+Corresponding source and build instructions are available at
+https://github.com/pyodide/pyodide/tree/314.0.8
+licenses/pyodide.txt
+CPython 3.14.2 · https://github.com/python/cpython/tree/v3.14.2 · licenses/python.txt
+Emscripten 5.0.3 · https://github.com/emscripten-core/emscripten/tree/5.0.3 · licenses/emscripten.txt
+
+React Suite Button example (MIT)
+https://github.com/rsuite/rsuite/pull/5125
+https://github.com/rsuite/rsuite/commit/746c8a5750424262c0a17e56a9809b82a585d32f
+licenses/rsuite.txt
+RSuite and GitHub are named for attribution. This independent replay does not imply endorsement, adoption or an integration in the upstream repository.
