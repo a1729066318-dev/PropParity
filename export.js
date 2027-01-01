@@ -381,6 +381,7 @@
     var kindOrder = [];
     var kindMap = Object.create(null);
     var validLinks = 0;
+    var documentLinks = 0;
     var invalidLinks = 0;
 
     for (var i = 0; i < displayRowCount; i++) {
@@ -431,6 +432,18 @@
         locationCell = t.emptyCell;
       }
 
+      // A document pointer is distinct from the source declaration. Reuse the
+      // strict pinned GitHub validator and a fixed label for both columns.
+      var rawDocument = getOwn(row, 'documentLink');
+      if (rawDocument !== undefined && rawDocument !== null && rawDocument !== '') {
+        var documentLink = parseGithubBlobLink(rawDocument);
+        if (documentLink !== null) {
+          documentLinks += 1;
+          locationCell += ' [' + (lang === 'zh' ? '文档' : 'Document') + '](' + documentLink.url + ')';
+        } else {
+          invalidLinks += 1;
+        }
+      }
       renderedRows.push([
         String(i + 1),
         fieldVal.empty ? t.emptyCell : fieldVal.text,
@@ -481,6 +494,9 @@
         formatKindSummary(kindOrder, t)
     );
     lines.push('- **' + t.labelValidLinks + '**' + t.kvSep + String(validLinks));
+    if (documentLinks) {
+      lines.push('- **' + (lang === 'zh' ? '有效文档链接' : 'Valid document links') + '**' + t.kvSep + String(documentLinks));
+    }
     lines.push('- **' + t.labelInvalidLinks + '**' + t.kvSep + String(invalidLinks));
     lines.push('- **' + t.labelTruncatedFields + '**' + t.kvSep + String(state.truncatedFields));
     if (totalRows === 0) {

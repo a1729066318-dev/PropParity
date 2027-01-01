@@ -16,7 +16,7 @@
   $('instructions').replaceChildren();
   for(const [head,body] of [
    [t('Replay a real change','重放真实修复'),t('The opening report is a recorded comparison of RSuite #5125 and its first parent. Switch sides to see which argument moved. Recheck runs the three pinned Button files here. This is a maintainer replay by PropParity, not evidence of adoption by RSuite.','首屏使用 RSuite #5125 合并前后的实测记录。切换两侧查看参数变化，点复验可在浏览器运行固定的三个 Button 文件。回放由 PropParity 维护者完成，尚无 RSuite 接入证明。')],
-   [t('Public GitHub links','公开 GitHub 链接'),t('Paste a public repository or PR URL. For a repository, choose one component on the default branch. For a PR, compare its branch head with its merge base. A file shortlist uses folder and component names, so imports or unusual layouts can be missed. Each side allows 16 source files, 512 KiB per file, 2 MiB total.','输入公开仓库地址，选择默认分支中的一个组件。输入 PR 链接时，比较分支头与共同祖先。按目录和组件名筛选，可能遗漏跨目录引用和特殊布局。每侧最多 16 份源码，单文件 512 KiB，总计 2 MiB。')],
+   [t('Public GitHub links','公开 GitHub 链接'),t('Choose a component on the default branch or compare a PR head with its merge base. The initial list uses names, folders and platform hints. For a selected component we also follow direct relative type references and one explicit named re-export from an index file. Alias paths and changes only in shared dependencies can be missed. Each side allows 16 source files, 512 KiB per file, 2 MiB total.','用仓库链接选择默认分支上的组件，或用 PR 链接比较分支头与共同祖先。先按名称、目录和平台筛选，再查找所选组件引用的相对路径类型声明，以及入口文件的一层具名导出。路径别名、仅改共享依赖的 PR 可能漏检。每侧最多 16 份源码，单文件 512 KiB，总计 2 MiB。')],
    [t('Local files','本地文件'),t('Use one source file and two Markdown tables for the same component. The callback shortcut only compares unambiguous named arguments in TypeScript. The full check loads about 23 MB of code on first use, including TypeScript and Python compiled for the browser. No project scripts are executed.','请提供同一个组件的源码和两份 Markdown 文档。快捷模式只比对 TypeScript 中能确定的回调参数名顺序。全部规则首次运行加载约 23 MB 的浏览器运行库，包含 TypeScript 和 Python。检查过程不运行项目脚本。')],
    [t('Reading results','如何解读结果'),t('No finding is not a guarantee. Fields, types and defaults have separate coverage. Counts apply to the selected files. A warning can also disappear when a table is removed or no longer linked. Check each source before editing.','没有提示不代表全部正确。字段、类型和默认值的检查范围各不相同。表格被删除或失去关联时，提示也会消失。修改前请对照源码。')],
    [t('Data & downloads','数据和下载'),t('The site fetches its own assets from GitHub Pages. Only a submitted public link requests metadata and selected text from GitHub API and raw.githubusercontent.com without credentials. These services may log requests. Local source stays in memory. Reports can contain names, file paths and values. Review them before sharing. No tracking or sign-in.','网页从 GitHub Pages 加载自身资源。提交公开链接后，浏览器会匿名向 GitHub API 和 raw.githubusercontent.com 请求元数据与所选文本，服务方可能记录请求。本地源码仅在内存中处理。导出的报告含名称、文件路径和字段值，分享前请先检查。无需登录，无跟踪脚本。')]
@@ -71,11 +71,11 @@
   q('.editorLabel').forEach((n,i)=>n.textContent=editorNames()[i]);
   q('.choose').forEach(n=>n.textContent=t('Open file','选取文件'));
  }
- function fail(reason){
+ function fail(reason,until){
   const messages={
    address:['Paste a public github.com/owner/repository or /pull/123 link.','请粘贴 GitHub 公开仓库或 PR 地址，例如 github.com/rsuite/rsuite/pull/5125。'],
    missing:['GitHub could not find this public repository, revision or file. Try local files.','未找到公开仓库、提交或文件，请检查链接或改用本地文件。'],
-   rate:['GitHub blocked this anonymous request or reached a request limit. You can still paste files.','GitHub 匿名请求受限。可稍后重试，或直接粘贴文件。'],
+   rate:['GitHub limited this anonymous request. Try the saved Button example or paste files to check them locally.','GitHub 限制了这次匿名请求。可先复验内置的 Button 案例，或粘贴文件在本地检查。'],
    partial:['GitHub did not return the full list of changed files. Try one component locally.','GitHub 没有返回完整改动列表，请用本地文件检查单个组件。'],
    size:['This selection exceeds the browser limit. Try three smaller files, each under 512 KiB.','所选内容超出浏览器限制，请改用三个小文件，每个不超过 512 KiB。'],
    tree:['GitHub returned an incomplete or very large file list. Choose local files instead.','仓库目录过大或信息不全，请改用本地文件。'],
@@ -86,9 +86,11 @@
    engine:['The full engine did not finish. Check the network and WebAssembly support, or try the callback shortcut.','完整引擎未能运行，请检查网络和 WebAssembly 支持，或改用回调顺序检查。'],
    name:['The callback shortcut requires TypeScript. Use all rules for Vue and JavaScript.','回调快捷模式只接受 TypeScript。Vue、JavaScript 请运行全部规则。'],
    binary:['This file contains binary data. Select plain UTF-8 text.','文件含二进制内容，请使用 UTF-8 纯文本。'],
+   mismatch:['A response differs from the file recorded in Git. Reload the component list or paste the files.','下载内容与 Git 记录不符。请重新读取组件目录，或粘贴原文件。'],
    network:['Could not read the GitHub files. Check your connection or paste the three files.','未能读取 GitHub 文件，请检查网络或粘贴三份文件。']
   };
-  $('error').textContent=t(...(messages[reason]||messages.network))+' '+t('No new report was generated.','未生成新报告。');
+  const eta=reason==='rate'&&until?t(' Try again after ',' 可在本机时间 ')+new Date(until).toLocaleTimeString(zh?'zh-CN':'en',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'})+t('.',' 后再试。'):'';
+  $('error').textContent=t(...(messages[reason]||messages.network))+eta+' '+t('No new report was generated.','未生成新报告。');
   $('error').hidden=false;
  }
  function busy(active){
@@ -114,28 +116,47 @@
  function stage(msg){$('stage').textContent=msg}
  async function start(fn){
   cancel();$('error').hidden=true;const controller=task=new AbortController();busy(true);
-  try{await fn(controller.signal)}catch(e){if(!controller.signal.aborted){controller.abort();fail(e.message);$('error').scrollIntoView({block:'nearest'})}}
+  try{await fn(controller.signal)}catch(e){if(!controller.signal.aborted){controller.abort();fail(e.message,e.until);$('error').scrollIntoView({block:'nearest'})}}
   finally{if(task===controller){task=null;busy(false)}}
  }
- function evaluate(input,signal){
+ async function evaluate(input,signal,source){
   if(signal.aborted)throw Error('cancel');
   stage(t('Loading the browser engine · 23 MB on first use','正在载入浏览器引擎 · 首次约 23 MB'));
-  return new Promise((resolve,reject)=>{
-   const w=new Worker('worker.js',{type:'module'});worker=w;
-   const timer=setTimeout(()=>end(null,'heavy'),90000);
-   const stop=()=>end(null,'cancel');
-   const end=(result,reason)=>{
-    clearTimeout(timer);signal.removeEventListener('abort',stop);w.terminate();
-    if(worker===w)worker=null;
-    if(result)resolve(result);else reject(Error(reason||'engine'));
-   };
-   signal.addEventListener('abort',stop,{once:true});
-   w.onerror=()=>end();w.onmessage=e=>{
-    if(e.data.stage){stage(t('Matching document tables to declarations…','正在核对文档表格与源码声明…'));return}
-    end(e.data.result);
-   };
-   w.postMessage(input);
-  });
+  const w=new Worker('worker.js',{type:'module'});worker=w;
+  const controller=new AbortController(),stop=()=>controller.abort();
+  signal.addEventListener('abort',stop,{once:true});
+  const timer=setTimeout(stop,90000);
+  function request(data){
+   return new Promise((resolve,reject)=>{
+    const end=(value)=>{
+     w.onerror=null;w.onmessage=null;
+     controller.signal.removeEventListener('abort',onAbort);
+     if(value)resolve(value);else reject(Error('engine'));
+    };
+    const onAbort=()=>end();
+    if(controller.signal.aborted)return onAbort();
+    controller.signal.addEventListener('abort',onAbort,{once:true});
+    w.onerror=()=>end();w.onmessage=e=>{
+     if(e.data.stage){stage(t('Matching document tables to declarations…','正在核对文档表格与源码声明…'));return}
+     end(data.discover?e.data.requests:e.data.result);
+    };
+    w.postMessage(data);
+   });
+  }
+  try{
+   if(source){
+    const expanded=await PPImports.collect(source.scope,source.choice,input,request,controller.signal,
+      (n,m)=>stage(t('Reading referenced declarations','正在读取引用的声明')+' · '+n+' / '+m));
+    Object.assign(input,expanded);
+   }
+   return await request({head:input.head,base:input.base});
+  }catch(e){
+   if(controller.signal.aborted)throw Error(signal.aborted?'cancel':'heavy');
+   throw e;
+  }finally{
+   clearTimeout(timer);signal.removeEventListener('abort',stop);stop();w.terminate();
+   if(worker===w)worker=null;
+  }
  }
  function publish(report){
   current=report;markStale(false);render();
@@ -187,9 +208,10 @@
   const scope=plan,c=scope.choices[Number($('component').value)];
   if(!c)throw Error('unpaired');
   stage(t('Reading component files…','读取所选组件…'));
-   const input=await PPRepo.load(scope,c,signal,(n,m)=>{if(!signal.aborted)stage(t('Reading GitHub files','正在读取 GitHub 文件')+' · '+n+' / '+m)});
-  const result=await evaluate(input,signal);
-  publish({kind:'github',repo:scope.repo,pr:scope.pr,label:c.label,sha:scope.head,base:input.base?scope.base:null,snapshot:!!scope.snapshot,paths:byPath(input.head),prior:input.base?byPath(input.base):[],result});
+   const input=await PPRepo.load(scope,c,signal,(n,m)=>{if(!signal.aborted)stage(t('Reading GitHub files','正在读取 GitHub 文件')+' · '+n+' / '+m)},true);
+  const result=await evaluate(input,signal,scope.snapshot?null:{scope,choice:c});
+  const dependencies=scope.snapshot?{head:c.dependencies}:input.dependencies;
+  if(!signal.aborted)publish({kind:'github',repo:scope.repo,pr:scope.pr,label:c.label,sha:scope.head,base:input.base?scope.base:null,snapshot:!!scope.snapshot,paths:byPath(input.head),prior:input.base?byPath(input.base):[],dependencies,result});
  }
  function options(){
   if(!plan)return;
@@ -313,7 +335,7 @@
   if(run)record.append(el('span','engineTag',t('Computed in this tab','本页实算')));
   main.append(record);
   const position=f.zh.path+':'+f.zh.line;
-  md={title,scope:label+' / '+scope+' / '+(after?t('After fix','修复后'):t('Before fix','修复前')),engine:'PropParity v0.7.0',revision:proof.base+' → '+proof.head,summary:counts+' · '+heading,rows:[{field:'onToggle',kind:heading,reference:fmt(f.source.order),observed:fmt(after?f.zh.after:f.zh.order),location:position,link:PPRepo.link(proof.repo,rev,f.zh.path,f.zh.line)}],notes:[note,desc,'https://github.com/rsuite/rsuite/pull/5125',r.linked_tables+' / '+r.paired_tables+' '+t('table pairs linked','表格对关联源码'),...['source','en'].map(k=>f[k].path+' L'+f[k].line+' '+fmt(f[k].order))]};
+  md={title,scope:label+' / '+scope+' / '+(after?t('After fix','修复后'):t('Before fix','修复前')),engine:'PropParity v0.7.0',revision:proof.base+' → '+proof.head,summary:counts+' · '+heading,rows:[{field:'onToggle',kind:heading,reference:fmt(f.source.order),observed:fmt(after?f.zh.after:f.zh.order),location:position,link:PPRepo.link(proof.repo,rev,f.source.path,f.source.line),documentLink:PPRepo.link(proof.repo,rev,f.zh.path,f.zh.line)}],notes:[note,desc,'https://github.com/rsuite/rsuite/pull/5125',r.linked_tables+' / '+r.paired_tables+' '+t('table pairs linked','表格对关联源码'),...['source','en'].map(k=>f[k].path+' L'+f[k].line+' '+fmt(f[k].order))]};
  }
  function coverage(scope,s,counts,note){
   const c=el('aside','card coverage');
@@ -346,24 +368,62 @@
   const title=repo?repo+(pr?' #'+pr:'')+' / '+label:label;
   const scope=kind==='local'?t('Local component','本地组件'):current.snapshot?t('Pinned snapshot','固定快照')+' · '+sha.slice(0,8):base?t('PR · One component','PR · 单个组件'):t('Selected component','所选组件');
   titleBlock(box,scope,title,repo?'https://github.com/'+repo+(pr?'/pull/'+pr:''):'',false);
-  const note=t('Counts only cover the files listed below. Imports outside this selection and unsupported types may be missed.','只统计本次所选文件。未随附的引用和不支持的类型可能漏检。');
+  const note=t('Counts cover the selected files. Other imports and unsupported types may be missed.','只统计本次所选文件。未随附的引用和不支持的类型可能漏检。');
   const count=r.added? t(r.added.length+' new · '+r.existing+' existing · '+r.removed.length+' removed','新增 '+r.added.length+' · 保留 '+r.existing+' · 消失 '+r.removed.length):r.issues.length+t(r.issues.length===1?' finding':' findings',' 条提示');
   const caveats=[note];
+  const dep=current.dependencies?.head,prior=current.dependencies?.base;
+  const more=dep?.files?.length||0,earlier=prior?.files?.length||0;
+  const skipped=(dep?.skipped||0)+(prior?.skipped||0);
+  const concerns=r.tables.filter(row=>row.review);
+  const concernFields=concerns.reduce((n,row)=>n+row.fields,0);
+  if(more||earlier)caveats.push(base
+    ?t('Referenced files added to the base and head selections ' +earlier+' → '+more+'.','由引用补入的源码文件，基线 '+earlier+' 份，当前 '+more+' 份。')
+    :t('Followed references to '+more+' additional source file(s).','沿引用补入 '+more+' 份源码。'));
+  if(skipped)caveats.push(t('Skipped '+skipped+' relative reference(s) across the selection.','本次选择中有 '+skipped+' 条相对引用未能继续解析。'));
+  if(concerns.length)caveats.unshift(t('Review the source of '+concernFields+' matched field(s) in '+concerns.length+' table(s). These are included in the counts.','有 '+concerns.length+' 对表格的 '+concernFields+' 个字段需复核来源，已包含在统计中。'));
   if(pr&&!base)caveats.unshift(t('No comparable base selection. Showing the head only.','基线缺少配对，仅显示当前版本。'));
   if(s.parse_errors)caveats.unshift(t('Parse errors','解析出错')+' × '+s.parse_errors);
+  const uncertain=r.tables.filter(row=>row.status==='ambiguous').map(row=>row.headings[0]);
+  if(uncertain.length)caveats.unshift(t('More than one source matches ','多个声明可能匹配 ')+uncertain.slice(0,4).join(' · ')+t('. These tables are excluded.','，这些表格未计入匹配。'));
   if(s.linked_tables<s.paired_tables||!s.paired_tables)caveats.unshift(t('Some tables could not be checked.','存在未核对的表格。'));
   if(r.removed?.length)caveats.push(t('A removed hint can reflect lost coverage.','覆盖范围变化也可能导致提示消失。'));
   const warning=caveats.join(' ');
   const cov=coverage(t('Check scope','本次范围'),s,count,warning);side.append(cov);
+  if(repo&&sha)cov.append(el('div','revision mono',(base?base.slice(0,10)+' → ':'')+sha.slice(0,10)));
   const detail=el('details','files');
-  detail.append(el('summary','',t('Selected files','所选文件')+' · '+paths.length));
+  detail.append(el('summary','',t('Selected files','所选文件')+' · '+(base?current.prior.length+' → ':'')+paths.length));
   for(const [s,list] of [[sha,paths],[base,current.prior||[]]]){
     if(s&&list.length)detail.append(el('b','mono',s.slice(0,12)));
-    for(const p of list){const x=el('div');metaLink(x,repo,s,p,1);detail.append(x)}
+    const byReference=(s===sha?dep:prior)?.files||[];
+    for(const p of list){
+     const x=el('div');if(byReference.includes(p))x.append(el('span','refTag',t('Referenced','引用')));
+     metaLink(x,repo,s,p,1);detail.append(x)
+    }
   }
-  for(const row of r.tables.slice(0,40))detail.append(el('p','note',row.headings.join(' / ')+' · '+row.status+' · '+row.fields));
+  const labels={matched:t('Linked','已关联'),ambiguous:t('Ambiguous','有歧义'),unresolved:t('Unresolved','未关联')};
+  for(const row of r.tables.slice(0,40))detail.append(el('p','note',[...new Set(row.headings)].join(' / ')+' · '+(labels[row.status]||row.status)+' · '+row.fields));
   cov.append(detail);
-  md={title,scope,engine:'PropParity v'+r.engine,revision:[base,sha].filter(Boolean).join(' → ')||'—',summary:count,rows:[],notes:[warning,...paths]};
+  const owners={group:t('The group matched a single control.','控件组匹配到单个控件。'),
+    parent:t('The subcomponent matched its parent.','子组件匹配到父组件。'),
+    shared:t('Several subcomponents share this declaration.','多个子组件匹配到同一个声明。'),
+    return:t('A return table matched an input declaration.','返回值表匹配到输入参数声明。')};
+  const sourceNotes=concerns.map(row=>row.headings[0]+' · '+owners[row.review]+' '+row.declaration.file+'#L'+row.declaration.line);
+  const fileNote=(tag,items,refs)=>items.map(p=>tag+(refs?.files?.includes(p)?t('Referenced · ','引用 · '):'')+p);
+  const checks=t('Linked table pairs ','表格对关联 ')+s.linked_tables+' / '+s.paired_tables+t(' · matched fields ',' · 匹配字段 ')+s.matched_fields+
+      t(' · type checks ',' · 类型核对 ')+s.type_checks+t(' · default checks ',' · 默认值核对 ')+s.default_checks;
+  md={title,scope,engine:'PropParity v'+r.engine,revision:[base,sha].filter(Boolean).join(' → ')||'—',summary:count,rows:[],notes:[checks,warning,...sourceNotes,
+   ...fileNote(base?t('Head · ','当前 · '):'',paths,dep),...fileNote(t('Base · ','基线 · '),current.prior||[],prior)]};
+  if(concerns.length){
+    const c=el('div','card checkSource');
+    c.append(el('h3','',t('Review the source match','请先核对匹配来源')),
+      el('p','desc',t('A shared name can point to a different component. These notes do not count as findings.','相同字段名可能指向其他组件。下面的来源提醒不计入检查提示。')));
+    for(const row of concerns.slice(0,20)){
+     const d=row.declaration,p=el('p','sourceLine');
+     p.append(el('b','',row.headings[0]+' → '+d.name),el('span','',owners[row.review]));
+     metaLink(p,repo,sha,d.file,d.line);c.append(p);
+    }
+    main.append(c);
+  }
   function renderOne(issue,revision,phase){
    const {item:x,loc}=issue,name=t(...(kinds[x.kind]||[x.kind,x.kind]));
    const c=card(x.field,(phase?phase+' · ':'')+name,false);
@@ -371,11 +431,11 @@
    for(const [k,v,pair] of [[t('Source','源码'),reference,x.source],...loc.map(v=>[t('Document','文档'),observed,v])]){
     const line=el('div','reading');line.append(el('b','',k),el('code','',v));metaLink(line,repo,revision,pair[0],pair[1]);c.append(line);
    }
-   md.rows.push({field:x.field,kind:(phase?phase+' / ':'')+name,reference,observed,location:loc.map(l=>l.join(':')).join(', '),link:PPRepo.link(repo,revision,loc[0][0],loc[0][1])});
+   md.rows.push({field:x.field,kind:(phase?phase+' / ':'')+name,reference,observed,location:loc.map(l=>l.join(':')).join(', '),link:PPRepo.link(repo,revision,x.source[0],x.source[1]),documentLink:PPRepo.link(repo,revision,loc[0][0],loc[0][1])});
    return c;
   }
   const active=r.added||r.issues;
-  if(!active.length){
+  if(!active.length&&(!concerns.length||s.parse_errors||!s.matched_fields)){
    const noCoverage=!s.linked_tables||!s.matched_fields;
    const caption=noCoverage?t('No field matches to review','未匹配到可核对的字段'):s.parse_errors?t('Review interrupted by a parse error','解析错误，仍需复核'):r.added?t('No new findings in this selection','本次所选范围没有新增提示'):t('No findings in the matched fields','已匹配字段中没有提示');
    const c=el('div','card empty');c.append(el('h3','',caption),el('p','desc',warning));main.append(c);
@@ -390,6 +450,23 @@
    }
   }
   if(r.issues.length>100||r.removed?.length>100)main.append(el('p','note',t('Large report. Download JSON for the full selection.','提示较多，完整记录请下载 JSON。')));
+  if(s.matched_fields){
+   const panel=el('details','extra evidence');panel.append(el('summary','',t('Matched fields and source lines','匹配字段及源码位置')+' · '+s.matched_fields));
+   let shown=0;
+   for(const row of r.tables){
+    if(!row.fields||shown>=160)continue;
+    const group=el('div','evidenceGroup');
+    group.append(el('b','',row.headings[0]+' · '+row.declaration.name));
+    for(const [field,where]of Object.entries(row.evidence)){
+     if(shown>=160)break;
+     const x=el('div','evidenceRow');x.append(el('code','',field));
+     metaLink(x,repo,sha,where[0],where[1]);group.append(x);shown++;
+    }
+    panel.append(group);
+   }
+   if(shown<s.matched_fields)panel.append(el('p','note',t('See JSON for all matches.','全部匹配见 JSON。')));
+   main.append(panel);
+  }
  }
  function render(){
   if(location.hash==='#rsuite-5125'&&current.kind!=='saved'&&current.kind!=='pinned')history.replaceState(null,'',location.pathname+location.search);
@@ -417,5 +494,11 @@
   $('url').value='github.com/rsuite/rsuite/pull/5125';prompt();initLang();render();
   requestAnimationFrame(()=>$('rsuite-5125').scrollIntoView({block:'start'}));
  }
+ // Print all finding groups, then restore the reader's expanded state.
+ let printOpened=[];
+ window.addEventListener('beforeprint',()=>{
+  for(const item of q('#report details.extra:not(.evidence)'))if(!item.open){printOpened.push(item);item.open=true}
+ });
+ window.addEventListener('afterprint',()=>{for(const item of printOpened)item.open=false;printOpened=[]});
  window.addEventListener('hashchange',anchor);anchor();
 })();

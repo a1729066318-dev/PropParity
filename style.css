@@ -109,6 +109,16 @@ progress::-moz-progress-bar{background:#169681}
 .files,.extra{margin-top:17px;color:var(--dim);font-size:13px}
 .files summary,.extra summary{font-weight:600;color:var(--link);margin-bottom:8px}
 .files b{display:block;margin:8px 0}.files div{margin:7px 0}
+.refTag{font-size:11px;font-weight:650;color:var(--link);margin-right:6px}
+.checkSource,.evidence,.files{overflow-wrap:anywhere;min-width:0}
+.sourceLine{font-size:14px;line-height:1.55;margin:.9em 0 0}
+.sourceLine b,.sourceLine span{display:block}
+.sourceLine span{color:var(--dim)}
+.evidenceGroup{padding:14px 0 8px}
+.evidenceRow{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;padding:6px 0}
+.evidenceRow code{font-size:13px;white-space:normal}
+.evidenceRow a,.files a,.sourceLine a{overflow-wrap:anywhere;white-space:normal}
+.revision{margin-top:10px;color:var(--dim);font-size:12px;overflow-wrap:anywhere}
 .extra .issue{margin-top:9px}.extra .issueTitle h3{font-size:16px}
 footer{font-size:13px;margin-top:30px;border-top:1px solid var(--edge);padding:19px 0 26px;color:var(--dim);flex-wrap:wrap}
 footer div{gap:15px}footer a{color:inherit}
@@ -145,4 +155,10 @@ dialog h3{font-size:16px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
 @media print{
  body,.card{background:white}.hero,nav,.toolbar,footer,dialog,.actionRow,#error,.ver{display:none!important}.card{box-shadow:none;break-inside:avoid}.layout{display:block}.side{margin-top:16px}.wrap{width:100%}.top{border:0}.nav{height:35px}main{padding-top:0}details>summary{display:none}details>*:not(summary){display:block!important}.sig{grid-template-columns:115px 1fr 1fr}
+ .ver{display:inline-flex}.card{padding:15px}.stat{padding:3px 0}.extra{margin-top:9px}
+ .extra:not(.evidence)>summary{display:block;break-after:avoid;margin:4px 0}
+ .extra .card{margin-top:6px}.empty .desc{display:none}
+ .reading{margin:5px 0;padding:8px;gap:4px 12px}.evidenceRow{break-inside:avoid}
+ .meter{margin:10px 0 6px}
+ .side .coverage{margin-top:12px}.coverage .note{font-size:12px}
 }
