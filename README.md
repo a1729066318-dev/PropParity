@@ -9,6 +9,18 @@ and MDX pages, matches their parameter tables to local TypeScript, JavaScript
 or Vue declarations, and shows the lines to review. A single invocation handles
 the entire repository.
 
+[**Check a component in your browser**](https://a1729066318-dev.github.io/PropParity/?lang=en) · [Replay RSuite #5125](https://a1729066318-dev.github.io/PropParity/?lang=en#rsuite-5125)
+
+Paste a public GitHub repository or pull request link, or open a source
+file and two Markdown pages. Local files stay in your browser. Public
+links use GitHub’s anonymous API and can hit its rate limit.
+
+In the [merged Button fix](https://github.com/rsuite/rsuite/pull/5125),
+the Chinese docs listed `event` before `active`. The English docs and
+TypeScript put `active` first. Recheck the three files to see the warning
+disappear. The browser checks one component at a time. For a full
+repository comparison, use the CLI below.
+
 ## Try a local comparison
 
 Unpack the [source ZIP](https://github.com/a1729066318-dev/PropParity/releases/download/v0.7.0/PropParity-0.7.0-source.zip).

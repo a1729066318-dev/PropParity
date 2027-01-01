@@ -4,7 +4,13 @@
 
 把多语言组件文档中的 API 参数表与本地源码交叉核对。即使中英文表里写着相同的错字，也能从类型声明找到线索。所有结果附带文件名和行号，工具不会修改目标项目。
 
-## 免安装试跑
+[**直接在浏览器检查组件**](https://a1729066318-dev.github.io/PropParity/?lang=zh) · [复验 RSuite #5125](https://a1729066318-dev.github.io/PropParity/?lang=zh#rsuite-5125)
+
+粘贴公开的 GitHub 仓库或 PR 链接，也可以打开一份源码和两份 Markdown 文档。本地文件只在浏览器里处理。公开链接使用 GitHub 匿名接口，可能遇到限流。
+
+在[已合并的 Button 文档修复](https://github.com/rsuite/rsuite/pull/5125)中，中文表把 `event` 放在了 `active` 前面，英文表和 TypeScript 都将 `active` 放在前面。点击「复验这 3 个文件」可以看到修复后提示消失。网页每次只检查一个组件。核对全仓请用下面的命令。
+
+## 本地试跑
 
 解压[源码包](https://github.com/a1729066318-dev/PropParity/releases/download/v0.7.0/PropParity-0.7.0-source.zip)。使用 Python 3.10+、Node.js 22.13+ 和 Git，在解压目录执行。第一行检查自带示例，第二行比较相邻目录中自己的项目和它最近一次提交，包含尚未提交的修改。
 
